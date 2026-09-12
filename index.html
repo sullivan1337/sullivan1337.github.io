@@ -1,96 +1,107 @@
 <!DOCTYPE html>
 <html>
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1"> <!-- Added this line -->
-    <title>sullivan1337.github.io</title>
-    <link href="https://fonts.googleapis.com/css?family=Montserrat:400,700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">  
-  </head>
-  
-  <body>    
-    <nav>
-      <div class="home-icon-container">
-        <span class="home-icon" onclick="showLandingPage()">🏠 Home</span>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1"> <!-- Added this line -->
+  <title>sullivan1337.github.io</title>
+  <link href="https://fonts.googleapis.com/css?family=Montserrat:400,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <nav>
+    <div class="home-icon-container">
+      <span class="home-icon" onclick="showLandingPage()">🏠 Home</span>
+    </div>
+    <div class="tech-section">
+      <h3 onclick="toggleSection('tech-tools')">
+        <a class="tech-link" href="./techTools/">Tech Tools</a>
+        <span id="tech-tools-toggle" class="toggle-symbol">-</span>
+      </h3>
+      <div id="tech-tools" class="section-content">
+        <button onclick="showIframe('./tech-tools/g-toolbox/apps/har_analyzer/index.htm');">G-Toolbox (HAR)</button>
+        <button onclick="window.open('./tech-tools/browser-ide/index.html', '_blank');">Browser IDE <span
+            class="new-tab-icon">🔗</span></button>
+        <button onclick="window.open('./tech-tools/csv-editor/index.html', '_blank');">CSV Editor <span
+            class="new-tab-icon">🔗</span></button>
+        <button onclick="showIframe('./tech-tools/samlAnalysisHAR/index.html');">SAML/HAR Analyzer</button>
+        <button onclick="showIframe('./tech-tools/CyberChef/CyberChef_v10.19.4.html');">CyberChef</button>
+        <button onclick="showIframe('./tech-tools/diffCompare/index.html');">Text/File Diff Compare</button>
+        <button onclick="showIframe('./tech-tools/webhookGenerator/index.html');">Webhook Generator</button>
+        <button onclick="showIframe('./tech-tools/jwt-coder/index.html');">JWT Encoder/Decoder</button>
+        <button onclick="showIframe('./tech-tools/jqplay/index.html');">Offline JQplay</button>
+        <button onclick="showIframe('./tech-tools/azureTenantLookup/index.html');">Azure Tenant Lookup</button>
+        <button onclick="showIframe('./tech-tools/svg-editor/index.html');">SVG Code Editor</button>
+        <button onclick="showIframe('./tech-tools/pcap-analyzer/index.html');">PCAP Analyzer</button>
+        <button onclick="showIframe('./tech-tools/metadata-remover/index.html');">Metadata Remover</button>
       </div>
-      <div class="tech-section">
-        <h3 onclick="toggleSection('tech-tools')">
-          <a class="tech-link" href="./techTools/">Tech Tools</a> 
-          <span id="tech-tools-toggle" class="toggle-symbol">-</span>
-        </h3>
-                <div id="tech-tools" class="section-content">
-          <button onclick="showIframe('./tech-tools/g-toolbox/apps/har_analyzer/index.htm');">G-Toolbox (HAR)</button>
-          <button onclick="window.open('./tech-tools/browser-ide/index.html', '_blank');">Browser IDE <span class="new-tab-icon">🔗</span></button>
-          <button onclick="window.open('./tech-tools/csv-editor/index.html', '_blank');">CSV Editor <span class="new-tab-icon">🔗</span></button>
-          <button onclick="showIframe('./tech-tools/samlAnalysisHAR/index.html');">SAML/HAR Analyzer</button>
-          <button onclick="showIframe('./tech-tools/CyberChef/CyberChef_v10.19.4.html');">CyberChef</button>
-          <button onclick="showIframe('./tech-tools/diffCompare/index.html');">Text/File Diff Compare</button>
-          <button onclick="showIframe('./tech-tools/webhookGenerator/index.html');">Webhook Generator</button>
-          <button onclick="showIframe('./tech-tools/jwt-coder/index.html');">JWT Encoder/Decoder</button>
-          <button onclick="showIframe('./tech-tools/jqplay/index.html');">Offline JQplay</button>
-          <button onclick="showIframe('./tech-tools/azureTenantLookup/index.html');">Azure Tenant Lookup</button>
-          <button onclick="showIframe('./tech-tools/svg-editor/index.html');">SVG Code Editor</button>
-          <button onclick="showIframe('./tech-tools/pcap-analyzer/index.html');">PCAP Analyzer</button>
-          <button onclick="showIframe('./tech-tools/metadata-remover/index.html');">Metadata Remover</button>
+    </div>
+    <div class="section">
+      <h3 onclick="toggleSection('home-tools')">Home Tools <span id="home-tools-toggle" class="toggle-symbol">-</span>
+      </h3>
+      <div id="home-tools" class="section-content">
+        <button onclick="showIframe('./home-tools/iracing-stint-scheduler/index.html');">Racing Stint Scheduler</button>
+        <button onclick="showIframe('./tech-tools/rackDesign/index.html');">Simple Rack Designer</button>
+        <button onclick="window.open('./home-tools/360Panorama/index.html', '_blank');">360 Panorama Tool <span
+            class="new-tab-icon">🔗</span></button>
+        <button onclick="window.open('./home-tools/video-editor/index.html', '_blank');">Home Video Builder <span
+            class="new-tab-icon">🔗</span></button>
+        <button onclick="window.open('./home-tools/WheelandTireFitmentCalc/index.html', '_blank');">Wheel&Tire Fitment
+          <span class="new-tab-icon">🔗</span></button>
+        <button onclick="window.open('./home-tools/recipes/index.html', '_blank');">Cooking & Baking <span
+            class="new-tab-icon">🔗</span></button>
+        <button onclick="showIframe('./home-tools/FOV-Calc/');">Sim Rig FOV Calc</button>
+        <button onclick="window.open('./home-tools/DataLog1337/index.html', '_blank');">Tuning Log Viewer <span
+            class="new-tab-icon">🔗</span></button>
+        <button onclick="showIframe('./home-tools/Invoice-generator/index.html');">Invoice Generator</button>
+        <button onclick="showIframe('./home-tools/speakerOhmCalc/index.html');">Speaker Impedence Calc</button>
+        <button onclick="showIframe('./home-tools/serverSimulator/index.html');">Server Survival</button>
+        <button onclick="showIframe('./home-tools/Cubefield/index.html');">Original Cubefield</button>
+        <button class="wrapped-button"
+          onclick="window.open('https://zilviabackupstatic.z13.web.core.windows.net/', '_blank');">
+          Zilvia.net Backup <span class="new-tab-icon">🔗</span>
+          <span class="subtext">(IP Restrictions Enabled)</span>
+        </button>
+
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <div id="landing-page">
+      <h2>Welcome to <a href="https://github.com/sullivan1337" target="_blank">sullivan1337's</a> GitHub Projects:</h2>
+
+      <div id="dynamic-tool-list">
+        <div class="tool-category">
+          <h3>Tech Tools</h3>
+          <div id="tech-tools-list" class="tool-grid"></div>
+        </div>
+        <div class="tool-category">
+          <h3>Home Tools</h3>
+          <div id="home-tools-list" class="tool-grid"></div>
         </div>
       </div>
-      <div class="section">
-        <h3 onclick="toggleSection('home-tools')">Home Tools <span id="home-tools-toggle" class="toggle-symbol">-</span></h3>
-        <div id="home-tools" class="section-content">
-          <button onclick="showIframe('./home-tools/iracing-stint-scheduler/index.html');">Racing Stint Scheduler</button>       
-          <button onclick="showIframe('./tech-tools/rackDesign/index.html');">Simple Rack Designer</button>
-          <button onclick="window.open('./home-tools/360Panorama/index.html', '_blank');">360 Panorama Tool <span class="new-tab-icon">🔗</span></button>
-          <button onclick="window.open('./home-tools/video-editor/index.html', '_blank');">Home Video Builder <span class="new-tab-icon">🔗</span></button>
-          <button onclick="window.open('./home-tools/WheelandTireFitmentCalc/index.html', '_blank');">Wheel&Tire Fitment <span class="new-tab-icon">🔗</span></button>
-          <button onclick="window.open('./home-tools/recipes/index.html', '_blank');">Cooking & Baking <span class="new-tab-icon">🔗</span></button>
-          <button onclick="showIframe('./home-tools/FOV-Calc/');">Sim Rig FOV Calc</button>
-          <button onclick="window.open('./home-tools/DataLog1337/index.html', '_blank');">Tuning Log Viewer <span class="new-tab-icon">🔗</span></button>
-          <button onclick="showIframe('./home-tools/Invoice-generator/index.html');">Invoice Generator</button>  
-          <button onclick="showIframe('./home-tools/speakerOhmCalc/index.html');">Speaker Impedence Calc</button>
-          <button onclick="showIframe('./home-tools/serverSimulator/index.html');">Server Survival</button>
-          <button onclick="showIframe('./home-tools/Cubefield/index.html');">Original Cubefield</button>
-          <button class="wrapped-button" onclick="window.open('https://zilviabackupstatic.blob.core.windows.net/$web/zilviaarchive/zilvia.net/f/index.html', '_blank');">
-            Zilvia.net Backup <span class="new-tab-icon">🔗</span>
-            <span class="subtext">(IP Restrictions Enabled)</span>
-          </button>
+    </div>
+    <iframe id="content-frame" src="" scrolling="yes" style="display:none;"></iframe>
+  </main>
 
-        </div>
-      </div>
-    </nav>
-    
-    <main>
-      <div id="landing-page">
-        <h2>Welcome to <a href="https://github.com/sullivan1337" target="_blank">sullivan1337's</a> GitHub Projects:</h2>
+  <footer>
+    <div class="footer-info">
+      <p>Latest Commits: <span id="lastCommits"></span> | Latest GitHub Actions: <span id="githubActions"></span></p>
+      <button class="close-footer" onclick="hideFooter()">X</button>
+    </div>
+  </footer>
 
-        <div id="dynamic-tool-list">
-          <div class="tool-category">
-            <h3>Tech Tools</h3>
-            <div id="tech-tools-list" class="tool-grid"></div>
-          </div>
-          <div class="tool-category">
-            <h3>Home Tools</h3>
-            <div id="home-tools-list" class="tool-grid"></div>
-          </div>
-        </div>
-      </div>
-      <iframe id="content-frame" src="" scrolling="yes" style="display:none;"></iframe>
-    </main>
+  <script>
+    // Function to hide the footer when "X" button is clicked
+    function hideFooter() {
+      document.querySelector('footer').style.display = 'none';
+    }
+  </script>
 
-    <footer>
-      <div class="footer-info">
-        <p>Latest Commits: <span id="lastCommits"></span> | Latest GitHub Actions: <span id="githubActions"></span></p>
-        <button class="close-footer" onclick="hideFooter()">X</button>
-      </div>
-    </footer>
-    
-    <script>
-      // Function to hide the footer when "X" button is clicked
-      function hideFooter() {
-        document.querySelector('footer').style.display = 'none';
-      }
-    </script>
+  <script src="./script.js"></script>
 
-    <script src="./script.js"></script>
+</body>
 
-  </body>
 </html>
