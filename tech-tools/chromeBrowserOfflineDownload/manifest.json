@@ -1,0 +1,26 @@
+{
+    "manifest_version": 3,
+    "name": "Offline Site & Iframe Mirror",
+    "version": "1.1.0",
+    "description": "Captures browsed pages, iframes, PDFs, and assets, crawls same-origin reference links, and exports a self-contained offline website.",
+    "permissions": [
+        "debugger",
+        "tabs",
+        "scripting",
+        "downloads",
+        "storage",
+        "unlimitedStorage",
+        "webRequest",
+        "webNavigation"
+    ],
+    "host_permissions": [
+        "<all_urls>"
+    ],
+    "background": {
+        "service_worker": "background.js"
+    },
+    "action": {
+        "default_popup": "popup.html",
+        "default_title": "Offline Site Mirror"
+    }
+}

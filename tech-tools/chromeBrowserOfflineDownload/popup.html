@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Offline Site Mirror</title>
+    <style>
+        body {
+            width: 380px;
+            margin: 0;
+            padding: 14px;
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #121417;
+            color: #e6edf3;
+            font-size: 13px;
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .origin {
+            font-family: monospace;
+            font-size: 11px;
+            color: #8b949e;
+            word-break: break-all;
+            margin-bottom: 10px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .card {
+            background: #1c2128;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 7px 10px;
+        }
+
+        .card .num {
+            font-size: 16px;
+            font-weight: 700;
+            color: #58a6ff;
+        }
+
+        .card .label {
+            font-size: 11px;
+            color: #8b949e;
+        }
+
+        button {
+            width: 100%;
+            padding: 8px 12px;
+            margin-bottom: 7px;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            background: #21262d;
+            color: #e6edf3;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:hover:not(:disabled) {
+            background: #30363d;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        button.primary {
+            background: #238636;
+            border-color: #2ea043;
+            color: #fff;
+        }
+
+        button.primary:hover:not(:disabled) {
+            background: #2ea043;
+        }
+
+        button.danger {
+            background: #da3633;
+            border-color: #f85149;
+            color: #fff;
+        }
+
+        .status {
+            margin: 4px 0 10px;
+            font-size: 11px;
+            color: #7ee787;
+            min-height: 15px;
+        }
+
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 8px;
+            margin-bottom: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #8b949e;
+        }
+
+        .log-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .log-actions button {
+            width: auto;
+            padding: 3px 8px;
+            margin: 0;
+            font-size: 11px;
+        }
+
+        .log-box {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 6px 8px;
+            height: 165px;
+            overflow-y: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 10.5px;
+            line-height: 1.4;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .log-INFO {
+            color: #c9d1d9;
+        }
+
+        .log-WARN {
+            color: #e3b341;
+        }
+
+        .log-ERROR {
+            color: #ff7b72;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Offline Site &amp; Iframe Mirror</h1>
+    <div id="originLabel" class="origin">Loading tab...</div>
+
+    <div class="stats">
+        <div class="card">
+            <div id="capturedCount" class="num">0</div>
+            <div class="label">Total Files Saved</div>
+        </div>
+        <div class="card">
+            <div id="unvisitedCount" class="num">0</div>
+            <div class="label">Queued Links</div>
+        </div>
+        <div class="card">
+            <div id="imageCount" class="num">0</div>
+            <div class="label">PNG / Images</div>
+        </div>
+        <div class="card">
+            <div id="pdfCount" class="num">0</div>
+            <div class="label">PDF Documents</div>
+        </div>
+    </div>
+
+    <button id="toggleBtn" class="primary">Start Capturing Tab</button>
+    <button id="crawlBtn">Auto-Crawl All PDFs, PNGs &amp; Links</button>
+    <button id="exportBtn">Export Re-usable Site (.ZIP)</button>
+    <button id="clearBtn">Clear Origin Data</button>
+
+    <div id="statusText" class="status"></div>
+
+    <div class="log-header">
+        <span>DEBUG &amp; CRASH LOG</span>
+        <div class="log-actions">
+            <button id="copyLogsBtn">Copy</button>
+            <button id="clearLogsBtn">Clear</button>
+        </div>
+    </div>
+    <div id="logBox" class="log-box"></div>
+
+    <script src="db.js"></script>
+    <script src="rewriter.js"></script>
+    <script src="zip.js"></script>
+    <script src="popup.js"></script>
+</body>
+
+</html>
