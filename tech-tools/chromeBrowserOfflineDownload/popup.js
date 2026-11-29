@@ -3,10 +3,12 @@ let currentOrigin = null;
 let isRecording = false;
 let isCrawling = false;
 let latestLogs = [];
+let latest404Logs = [];
 
 const originLabel = document.getElementById("originLabel");
 const capturedCountEl = document.getElementById("capturedCount");
 const unvisitedCountEl = document.getElementById("unvisitedCount");
+const error404CountEl = document.getElementById("error404Count");
 const imageCountEl = document.getElementById("imageCount");
 const pdfCountEl = document.getElementById("pdfCount");
 const toggleBtn = document.getElementById("toggleBtn");
@@ -15,6 +17,7 @@ const exportBtn = document.getElementById("exportBtn");
 const clearBtn = document.getElementById("clearBtn");
 const statusText = document.getElementById("statusText");
 const logBox = document.getElementById("logBox");
+const saveLogBtn = document.getElementById("saveLogBtn");
 const copyLogsBtn = document.getElementById("copyLogsBtn");
 const clearLogsBtn = document.getElementById("clearLogsBtn");
 
@@ -55,8 +58,10 @@ async function refreshStatus() {
 
     isRecording = res.isRecording;
     isCrawling = res.isCrawling;
+    latest404Logs = res.logs404 || [];
     capturedCountEl.textContent = res.capturedCount;
     unvisitedCountEl.textContent = res.unvisitedCount;
+    error404CountEl.textContent = res.error404Count || 0;
     imageCountEl.textContent = res.imageCount;
     pdfCountEl.textContent = res.pdfCount;
     renderLogs(res.logs);
@@ -143,13 +148,15 @@ crawlBtn.addEventListener("click", async () => {
     await refreshStatus();
 });
 
-// Build ZIP Blob URL directly inside popup document context to avoid service-worker data-URL limits
 exportBtn.addEventListener("click", async () => {
     exportBtn.disabled = true;
     setStatus("Rewriting links & building offline ZIP...");
 
     try {
-        const resources = await getResourcesByOrigin(currentOrigin);
+        const [resources, all404s] = await Promise.all([
+            getResourcesByOrigin(currentOrigin),
+            get404Logs()
+        ]);
         if (!resources.length) throw new Error("No captured resources found.");
 
         const pathMap = new Map();
@@ -195,6 +202,15 @@ exportBtn.addEventListener("click", async () => {
             zipEntries.push({ path: localPath, data: fileBytes });
         }
 
+        // Include persistent Nginx / 404 log file inside the exported archive
+        const origin404s = all404s.filter((e) => !e.origin || e.origin === currentOrigin);
+        if (origin404s.length) {
+            zipEntries.push({
+                path: "_nginx_404_errors.log",
+                data: encoder.encode(build404LogFileText(origin404s))
+            });
+        }
+
         const zipBytes = buildZipArchive(zipEntries);
         const blob = new Blob([zipBytes], { type: "application/zip" });
         const blobUrl = URL.createObjectURL(blob);
@@ -223,6 +239,21 @@ clearBtn.addEventListener("click", async () => {
     await refreshStatus();
 });
 
+saveLogBtn.addEventListener("click", async () => {
+    const all404s = await get404Logs();
+    const logText = build404LogFileText(all404s);
+    const blob = new Blob([logText], { type: "text/plain;charset=utf-8" });
+    const blobUrl = URL.createObjectURL(blob);
+    const hostname = new URL(currentOrigin).hostname.replace(/[^a-zA-Z0-9.-]/g, "_");
+
+    await chrome.downloads.download({
+        url: blobUrl,
+        filename: `${hostname}-nginx-404.log`,
+        saveAs: true
+    });
+    setStatus(`Saved ${all404s.length} 404/nginx log entries.`);
+});
+
 copyLogsBtn.addEventListener("click", async () => {
     const text = latestLogs
         .map(
@@ -237,7 +268,7 @@ copyLogsBtn.addEventListener("click", async () => {
 clearLogsBtn.addEventListener("click", async () => {
     await chrome.runtime.sendMessage({ type: "CLEAR_LOGS" });
     logBox.innerHTML = "";
-    setStatus("Debug logs cleared.");
+    setStatus("Debug & 404 logs cleared.");
 });
 
 (async () => {

@@ -2,9 +2,10 @@ importScripts("logger.js", "db.js", "rewriter.js", "zip.js");
 
 const desiredRecordingTabs = new Map(); // tabId -> { rootOrigin: string }
 const attachedTabs = new Map();         // tabId -> { rootOrigin: string }
-const pendingRequests = new Map();      // `${tabId}:${requestId}` -> { url, mimeType, status }
+const pendingRequests = new Map();      // `${tabId}:${requestId}` -> { url, mimeType, status, serverHeader, isError }
 const inFlightFetches = new Set();
 const activeCrawls = new Set();
+const recent404Timestamps = new Map();  // canonicalUrl -> timestamp (deduplicates CDP + webRequest)
 
 self.addEventListener("error", (e) => {
     logError("SW_CRASH", "Uncaught Service Worker error", e.error || e.message);
@@ -15,6 +16,35 @@ self.addEventListener("unhandledrejection", (e) => {
 });
 
 logInfo("SW_BOOT", "Background service worker started/woke up");
+
+function record404Once(payload) {
+    const now = Date.now();
+    const prev = recent404Timestamps.get(payload.url) || 0;
+    if (now - prev < 5000) return;
+    recent404Timestamps.set(payload.url, now);
+    logNginx404(payload);
+}
+
+function looksLikeNginx404Body(htmlText) {
+    if (!htmlText) return false;
+    return (
+        /404\s+Not\s+Found/i.test(htmlText) &&
+        /nginx/i.test(htmlText)
+    );
+}
+
+function getHeaderValue(headersObjOrArray, targetName) {
+    const lower = targetName.toLowerCase();
+    if (!headersObjOrArray) return "";
+    if (Array.isArray(headersObjOrArray)) {
+        const found = headersObjOrArray.find((h) => h.name && h.name.toLowerCase() === lower);
+        return found ? String(found.value || "") : "";
+    }
+    for (const [k, v] of Object.entries(headersObjOrArray)) {
+        if (k.toLowerCase() === lower) return String(v || "");
+    }
+    return "";
+}
 
 function base64ToUint8(base64) {
     const binary = atob(base64);
@@ -119,8 +149,6 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
     }
 });
 
-// Chromium emits reason=target_closed during PDFium renderer swaps even when the tab stays open.
-// Verify whether the tab actually closed before clearing desiredRecordingTabs.
 chrome.debugger.onDetach.addListener(async (source, reason) => {
     const tabId = source.tabId;
     if (!tabId) return;
@@ -137,19 +165,16 @@ chrome.debugger.onDetach.addListener(async (source, reason) => {
 
     try {
         await chrome.tabs.get(tabId);
-        // Tab is still open: keep recording enabled and attempt re-attach after renderer settles
         setTimeout(() => {
             ensureDebuggerAttached(tabId);
         }, 400);
     } catch {
-        // Tab was genuinely closed
         activeCrawls.delete(tabId);
         desiredRecordingTabs.delete(tabId);
         await saveSessionState();
     }
 });
 
-// Re-attach debugger on any top-frame or iframe navigation whenever recording is active
 chrome.webNavigation.onCommitted.addListener(async (details) => {
     if (!desiredRecordingTabs.has(details.tabId)) return;
     if (details.frameId === 0) {
@@ -160,7 +185,23 @@ chrome.webNavigation.onCommitted.addListener(async (details) => {
     }
 });
 
-async function persistFetchedBytes(url, rootOrigin, mimeType, fullBytes, tabId) {
+async function persistFetchedBytes(url, rootOrigin, mimeType, fullBytes, tabId, serverHeader = "") {
+    if (mimeType.includes("html")) {
+        const preview = new TextDecoder("utf-8", { fatal: false }).decode(fullBytes.subarray(0, 2048));
+        if (looksLikeNginx404Body(preview)) {
+            record404Once({
+                url,
+                origin: rootOrigin,
+                status: 404,
+                serverHeader,
+                bodySnippet: preview,
+                via: "soft-404-html",
+                tabId
+            });
+            return;
+        }
+    }
+
     const localPath = urlToLocalPath(url, mimeType);
 
     await saveResource({
@@ -192,8 +233,7 @@ async function fetchAndStoreDirect(tabId, url, rootOrigin, fallbackMime = "appli
 
     inFlightFetches.add(url);
     try {
-        // Attempt 1: Chunked fetch in top-level page context (preserves page cookies & Referer)
-        let pageFetchSucceeded = false;
+        let pageFetchHandled = false;
         try {
             const initRes = await chrome.scripting.executeScript({
                 target: { tabId, frameIds: [0] },
@@ -201,13 +241,22 @@ async function fetchAndStoreDirect(tabId, url, rootOrigin, fallbackMime = "appli
                 func: async (targetUrl) => {
                     try {
                         const resp = await fetch(targetUrl, { credentials: "include" });
-                        if (!resp.ok) return { ok: false, status: resp.status };
                         const mime = resp.headers.get("content-type") || "";
+                        const server = resp.headers.get("server") || "";
+                        if (!resp.ok) {
+                            const errText = await resp.text().catch(() => "");
+                            return {
+                                ok: false,
+                                status: resp.status,
+                                server,
+                                bodySnippet: errText.slice(0, 500)
+                            };
+                        }
                         const buf = await resp.arrayBuffer();
                         const token = Math.random().toString(36).slice(2);
                         window.__mirrorTmp = window.__mirrorTmp || {};
                         window.__mirrorTmp[token] = new Uint8Array(buf);
-                        return { ok: true, token, mime, size: buf.byteLength };
+                        return { ok: true, token, mime, server, size: buf.byteLength };
                     } catch (e) {
                         return { ok: false, error: String(e) };
                     }
@@ -216,6 +265,24 @@ async function fetchAndStoreDirect(tabId, url, rootOrigin, fallbackMime = "appli
             });
 
             const meta = initRes?.[0]?.result;
+            if (meta && !meta.ok && meta.status) {
+                pageFetchHandled = true;
+                if (meta.status === 404 || /nginx/i.test(meta.server || "") || /nginx/i.test(meta.bodySnippet || "")) {
+                    record404Once({
+                        url,
+                        origin: rootOrigin,
+                        status: meta.status,
+                        serverHeader: meta.server || "",
+                        bodySnippet: meta.bodySnippet || "",
+                        via: "page-fetch",
+                        tabId
+                    });
+                } else {
+                    logWarn("FETCH_FAIL", `HTTP ${meta.status} for ${url}`, `server=${meta.server}`, tabId);
+                }
+                return;
+            }
+
             if (meta && meta.ok && meta.size > 0) {
                 const CHUNK_SIZE = 2 * 1024 * 1024;
                 const fullBytes = new Uint8Array(meta.size);
@@ -256,18 +323,31 @@ async function fetchAndStoreDirect(tabId, url, rootOrigin, fallbackMime = "appli
                     .catch(() => { });
 
                 const mimeType = (meta.mime || fallbackMime).split(";")[0].trim().toLowerCase();
-                await persistFetchedBytes(url, rootOrigin, mimeType, fullBytes, tabId);
-                pageFetchSucceeded = true;
+                await persistFetchedBytes(url, rootOrigin, mimeType, fullBytes, tabId, meta.server || "");
+                pageFetchHandled = true;
             }
         } catch {
-            // Top-level frame itself may be a PDF viewer; fall through to service-worker fetch
+            // Fall through to service worker fetch
         }
 
-        // Attempt 2: Service-worker fetch fallback (when top-level tab is a PDF viewer)
-        if (!pageFetchSucceeded && !(await hasResource(url))) {
+        if (!pageFetchHandled && !(await hasResource(url))) {
             const resp = await fetch(url, { credentials: "include" });
+            const server = resp.headers.get("server") || "";
             if (!resp.ok) {
-                logWarn("FETCH_FAIL", `Direct fetch failed for ${url}`, `status=${resp.status}`, tabId);
+                const errText = await resp.text().catch(() => "");
+                if (resp.status === 404 || /nginx/i.test(server) || /nginx/i.test(errText)) {
+                    record404Once({
+                        url,
+                        origin: rootOrigin,
+                        status: resp.status,
+                        serverHeader: server,
+                        bodySnippet: errText.slice(0, 500),
+                        via: "sw-fetch",
+                        tabId
+                    });
+                } else {
+                    logWarn("FETCH_FAIL", `Direct fetch failed for ${url}`, `status=${resp.status}`, tabId);
+                }
                 return;
             }
             const buf = await resp.arrayBuffer();
@@ -277,7 +357,7 @@ async function fetchAndStoreDirect(tabId, url, rootOrigin, fallbackMime = "appli
                 .split(";")[0]
                 .trim()
                 .toLowerCase();
-            await persistFetchedBytes(url, rootOrigin, mimeType, new Uint8Array(buf), tabId);
+            await persistFetchedBytes(url, rootOrigin, mimeType, new Uint8Array(buf), tabId, server);
         }
     } catch (err) {
         logError("FETCH_ERR", `Error storing ${url}`, err, tabId);
@@ -286,12 +366,12 @@ async function fetchAndStoreDirect(tabId, url, rootOrigin, fallbackMime = "appli
     }
 }
 
+// Intercepts all completed responses including 404s and extracts the Server: nginx header
 chrome.webRequest.onCompleted.addListener(
     (details) => {
         const session = desiredRecordingTabs.get(details.tabId);
         if (!session) return;
         if (!details.url || !details.url.startsWith("http")) return;
-        if (details.statusCode < 200 || details.statusCode >= 300) return;
 
         const canonical = normalizeCanonicalUrl(details.url);
         if (!canonical) return;
@@ -304,11 +384,28 @@ chrome.webRequest.onCompleted.addListener(
         }
         if (parsed.origin !== session.rootOrigin) return;
 
+        const serverHeader = getHeaderValue(details.responseHeaders, "server");
+
+        if (details.statusCode === 404 || (details.statusCode >= 400 && /nginx/i.test(serverHeader))) {
+            record404Once({
+                url: canonical,
+                origin: session.rootOrigin,
+                status: details.statusCode,
+                serverHeader,
+                via: "webRequest",
+                tabId: details.tabId
+            });
+            return;
+        }
+
+        if (details.statusCode < 200 || details.statusCode >= 300) return;
+
         setTimeout(() => {
             fetchAndStoreDirect(details.tabId, canonical, session.rootOrigin);
         }, 300);
     },
-    { urls: ["<all_urls>"] }
+    { urls: ["<all_urls>"] },
+    ["responseHeaders"]
 );
 
 chrome.debugger.onEvent.addListener(async (source, method, params) => {
@@ -319,7 +416,7 @@ chrome.debugger.onEvent.addListener(async (source, method, params) => {
     const key = `${tabId}:${params.requestId}`;
 
     if (method === "Network.responseReceived") {
-        const { url, mimeType, status } = params.response;
+        const { url, mimeType, status, headers } = params.response;
         if (!url || !url.startsWith("http")) return;
 
         const canonical = normalizeCanonicalUrl(url);
@@ -332,6 +429,18 @@ chrome.debugger.onEvent.addListener(async (source, method, params) => {
             .split(";")[0]
             .trim()
             .toLowerCase();
+        const serverHeader = getHeaderValue(headers, "server");
+
+        if (status === 404 || (status >= 400 && /nginx/i.test(serverHeader))) {
+            pendingRequests.set(key, {
+                url: canonical,
+                mimeType: normalizedMime,
+                status,
+                serverHeader,
+                isError: true
+            });
+            return;
+        }
 
         if (status >= 200 && status < 300) {
             if (normalizedMime.includes("pdf") || /\.pdf(\?|$)/i.test(canonical)) {
@@ -343,13 +452,44 @@ chrome.debugger.onEvent.addListener(async (source, method, params) => {
             pendingRequests.set(key, {
                 url: canonical,
                 mimeType: normalizedMime,
-                status
+                status,
+                serverHeader,
+                isError: false
             });
         }
     } else if (method === "Network.loadingFinished") {
         const meta = pendingRequests.get(key);
         pendingRequests.delete(key);
         if (!meta) return;
+
+        if (meta.isError) {
+            let bodySnippet = "";
+            try {
+                const res = await chrome.debugger.sendCommand(
+                    { tabId },
+                    "Network.getResponseBody",
+                    { requestId: params.requestId }
+                );
+                if (res?.body) {
+                    bodySnippet = res.base64Encoded
+                        ? new TextDecoder("utf-8", { fatal: false }).decode(base64ToUint8(res.body))
+                        : res.body;
+                }
+            } catch {
+                // Body unavailable; log from headers alone
+            }
+
+            record404Once({
+                url: meta.url,
+                origin: session.rootOrigin,
+                status: meta.status,
+                serverHeader: meta.serverHeader,
+                bodySnippet,
+                via: "debugger",
+                tabId
+            });
+            return;
+        }
 
         try {
             const res = await chrome.debugger.sendCommand(
@@ -366,6 +506,25 @@ chrome.debugger.onEvent.addListener(async (source, method, params) => {
                 ? base64ToUint8(res.body)
                 : new TextEncoder().encode(res.body);
 
+            const textContent = isTextExtractableMime(meta.mimeType)
+                ? res.base64Encoded
+                    ? new TextDecoder("utf-8", { fatal: false }).decode(dataBytes)
+                    : res.body
+                : "";
+
+            if (meta.mimeType.includes("html") && looksLikeNginx404Body(textContent)) {
+                record404Once({
+                    url: meta.url,
+                    origin: session.rootOrigin,
+                    status: 404,
+                    serverHeader: meta.serverHeader,
+                    bodySnippet: textContent,
+                    via: "debugger-soft-404",
+                    tabId
+                });
+                return;
+            }
+
             const localPath = urlToLocalPath(meta.url, meta.mimeType);
 
             await saveResource({
@@ -377,11 +536,7 @@ chrome.debugger.onEvent.addListener(async (source, method, params) => {
                 timestamp: Date.now()
             });
 
-            if (isTextExtractableMime(meta.mimeType)) {
-                const textContent = res.base64Encoded
-                    ? new TextDecoder("utf-8", { fatal: false }).decode(dataBytes)
-                    : res.body;
-
+            if (textContent) {
                 const links = extractSameOriginLinks(
                     textContent,
                     meta.mimeType,
@@ -395,7 +550,18 @@ chrome.debugger.onEvent.addListener(async (source, method, params) => {
             fetchAndStoreDirect(tabId, meta.url, session.rootOrigin, meta.mimeType);
         }
     } else if (method === "Network.loadingFailed") {
+        const meta = pendingRequests.get(key);
         pendingRequests.delete(key);
+        if (meta?.isError) {
+            record404Once({
+                url: meta.url,
+                origin: session.rootOrigin,
+                status: meta.status,
+                serverHeader: meta.serverHeader,
+                via: "debugger",
+                tabId
+            });
+        }
     }
 });
 
@@ -514,10 +680,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                 const isRecording = desiredRecordingTabs.has(msg.tabId);
                 const debuggerActive = attachedTabs.has(msg.tabId);
                 const isCrawling = activeCrawls.has(msg.tabId);
-                const [resources, links, logs] = await Promise.all([
+                const [resources, links, logs, logs404] = await Promise.all([
                     getResourcesByOrigin(msg.origin),
                     getLinksByOrigin(msg.origin),
-                    getDebugLogs()
+                    getDebugLogs(),
+                    get404Logs()
                 ]);
                 const capturedSet = new Set(resources.map((r) => r.url));
                 const unvisitedCount = links.filter((l) => !capturedSet.has(l.url)).length;
@@ -533,7 +700,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                     unvisitedCount,
                     pdfCount,
                     imageCount,
-                    logs
+                    error404Count: logs404.length,
+                    logs,
+                    logs404
                 });
             } else if (msg.type === "START_CAPTURE") {
                 sendResponse(await startCapture(msg.tabId, msg.url));
