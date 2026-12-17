@@ -47,6 +47,21 @@
                 <span>Auto-process on upload</span>
               </label>
             </div>
+            <div class="bulk-quality-control">
+              <div class="quality-header">
+                <label for="bulkQualitySlider" class="quality-label">Bulk Image Quality</label>
+                <div class="quality-header-right">
+                  <span id="bulkQualityValue" class="quality-badge">100% (Original)</span>
+                  <button type="button" id="resetBulkQualityBtn" class="btn-reset-quality" style="display: none;" title="Reset all images to 100%">Reset</button>
+                </div>
+              </div>
+              <input type="range" id="bulkQualitySlider" class="quality-slider" min="10" max="100" value="100" step="1" />
+              <div class="quality-hint">
+                <span>Smaller size</span>
+                <span>Applies to all images</span>
+                <span>Original</span>
+              </div>
+            </div>
             <div class="button-row">
               <button id="processAllBtn" class="btn btn-primary">Process All Files</button>
               <button id="clearAllBtn" class="btn btn-secondary">Clear All</button>
@@ -79,6 +94,7 @@
               Download All
             </button>
           </div>
+          <div class="results-summary" id="resultsSummary" style="display: none;"></div>
           <div class="results-list" id="resultsList"></div>
         </div>
       </div>
