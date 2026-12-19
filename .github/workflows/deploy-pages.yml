@@ -4,14 +4,13 @@ on:
   push:
     branches:
       - "**" # Change to ["main"] if you only want your default branch to deploy
-  workflow_dispatch: # Allows manual runs from the Actions tab
+  workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Cancels in-progress runs or queues them so deployments don't race
 concurrency:
   group: "pages"
   cancel-in-progress: false
@@ -23,6 +22,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
+      - uses: wiz-sec-public/wiz-sensor-github-action@v0.9.6
+        with:
+          token: ${{ secrets.WIZ_SENSOR_TOKEN }}
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
