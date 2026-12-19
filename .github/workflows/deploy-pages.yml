@@ -1,23 +1,26 @@
-name: Build and Deploy to GitHub Pages
+name: Deploy GitHub Pages
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - "**" # Change to ["main"] if you only want your default branch to deploy
   workflow_dispatch: # Allows manual runs from the Actions tab
 
-# Required permissions for GitHub Pages deployment
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Prevents overlapping deployments
+# Cancels in-progress runs or queues them so deployments don't race
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  build:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -26,24 +29,13 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      # Replace this step with your own build commands (e.g., npm run build)
-      - name: Build site
-        run: |
-          mkdir -p _site
-          cp -r * _site/ 2>/dev/null || true
+      # Add your custom build steps here (e.g., npm ci && npm run build)
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './_site' # Folder containing your built files
+          path: "." # Change to "./dist", "./build", or "./_site" if you have a build step
 
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
