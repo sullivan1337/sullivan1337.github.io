@@ -3,500 +3,153 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Garage Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
 </head>
 
 <body>
-    <header>
-        <h2>Garage Tracker</h2>
+    <header class="site-header">
+        <div class="header-inner">
+            <div class="brand-group">
+                <h1 class="site-title">Garage Tracker</h1>
+            </div>
+            <div class="garage-stats" id="garage-stats" aria-live="polite">
+                <span class="stat-pill" id="stat-current">5 Current</span>
+                <span class="stat-pill stat-pill-muted" id="stat-past">42 Past</span>
+            </div>
+        </div>
     </header>
-    <main>
-        <section class="current-cars">
-            <h2>Current Garage</h2>
-            <div class="carousel-container">
-                <button class="nav prev">&lt;</button>
-                <div class="carousel">
-                    <div class="car-list-wrapper">
-                        <div class="car-list">
-                            <article class="car-item">
-                                <img src="./currentCars/2019_mclaren_720s.jpg" class="carousel-img popup-trigger"
-                                    loading="lazy">
-                                <h3>2019 McLaren 720s</h3>
-                                <!-- <p>Brief description of Car</p> -->
-                            </article>
-                            <article class="car-item">
-                                <img src="./currentCars/2021_porsche_carrera.jpg" class="carousel-img popup-trigger"
-                                    loading="lazy">
-                                <h3>2021 Porsche Carrera S</h3>
-                                <!-- <p>Brief description of Car</p> -->
-                            </article>
-                            <article class="car-item">
-                                <img src="./currentCars/2022_ford_f150_raptor.jpg" class="carousel-img popup-trigger"
-                                    loading="lazy">
-                                <h3>2022 Ford F150 Raptor</h3>
-                                <!-- <p>Brief description of Car</p> -->
-                            </article>
-                            <article class="car-item">
-                                <img src="./currentCars/1999_chevy_corvette.jpg" class="carousel-img popup-trigger"
-                                    loading="lazy">
-                                <h3>1999 Chevy Corvette</h3>
-                                <!-- <p>Brief description of Car</p> -->
-                            </article>
-                            <article class="car-item">
-                                <img src="./currentCars/2020_porsche_cayenne.jpg" class="carousel-img popup-trigger"
-                                    loading="lazy">
-                                <h3>2020 Porsche Cayenne Turbo S E-Hybrid</h3>
-                                <!-- <p>Brief description of Car</p> -->
-                            </article>
-                            <!-- Add more car items as needed -->
-                        </div>
+
+    <main class="page-main">
+        <!-- Current Garage Carousel Section -->
+        <section class="garage-section current-cars" aria-labelledby="current-heading">
+            <div class="section-header">
+                <div class="section-title-group">
+                    <h2 id="current-heading">Current Garage</h2>
+                    <span class="count-badge" id="carousel-counter">1 / 5</span>
+                </div>
+                <div class="carousel-toolbar">
+                    <button type="button" id="autoplay-btn" class="autoplay-btn" aria-pressed="false"
+                        aria-label="Pause carousel autoplay">
+                        <span class="autoplay-dot" aria-hidden="true"></span>
+                        <span class="autoplay-icon" id="autoplay-icon" aria-hidden="true"></span>
+                        <span class="autoplay-label" id="autoplay-label">Auto</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="carousel-shell" id="carousel-shell">
+                <div class="carousel-viewport" id="carousel-viewport" aria-roledescription="carousel"
+                    aria-label="Current garage vehicles">
+                    <div class="car-list" id="car-list"></div>
+
+                    <button type="button" class="carousel-arrow prev" id="carousel-prev" aria-label="Previous vehicle">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="15 18 9 12 15 6"></polyline>
+                        </svg>
+                    </button>
+                    <button type="button" class="carousel-arrow next" id="carousel-next" aria-label="Next vehicle">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    </button>
+
+                    <div class="autoplay-progress-track" aria-hidden="true">
+                        <div class="autoplay-progress-bar" id="autoplay-progress"></div>
                     </div>
                 </div>
-                <button class="nav next">&gt;</button>
-                <button class="nav pause">||</button>
             </div>
-            <div class="thumbnails">
-                <img src="./currentCars/2019_mclaren_720s.jpg" class="thumbnail" data-index="0" loading="lazy">
-                <img src="./currentCars/2021_porsche_carrera.jpg" class="thumbnail" data-index="1" loading="lazy">
-                <img src="./currentCars/2022_ford_f150_raptor.jpg" class="thumbnail" data-index="2" loading="lazy">
-                <img src="./currentCars/1999_chevy_corvette.jpg" class="thumbnail" data-index="3" loading="lazy">
-                <img src="./currentCars/2020_porsche_cayenne.jpg" class="thumbnail" data-index="4" loading="lazy">
-                <!-- Add more thumbnails as needed -->
-            </div>
+
+            <div class="thumbnails" id="thumbnails" role="tablist" aria-label="Select current garage vehicle"></div>
         </section>
-        <section class="past-cars">
-            <h2>Past Cars</h2>
-            <div class="past-cars-grid">
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2025 Ford Bronco</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2025_ford_bronco.jpg" class="popup-trigger" loading="lazy">
-                        </div>
+
+        <!-- Past Garage Grid Section -->
+        <section class="garage-section past-cars" aria-labelledby="past-heading">
+            <div class="section-header past-header">
+                <div class="section-title-group">
+                    <h2 id="past-heading">Past Garage</h2>
+                    <span class="count-badge" id="past-count">42</span>
+                </div>
+                <div class="past-controls">
+                    <div class="search-box">
+                        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                            aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <input type="search" id="past-search" placeholder="Search year, make, model..."
+                            aria-label="Search past vehicles" autocomplete="off">
                     </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2000 Chevy 1500</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2000_chevy_1500.jpg" class="popup-trigger" loading="lazy">
-                        </div>
+                    <div class="filter-chips" id="filter-chips" role="group"
+                        aria-label="Filter past vehicles by category">
+                        <button type="button" class="filter-chip is-active" data-filter="all">All</button>
+                        <button type="button" class="filter-chip" data-filter="car">Cars</button>
+                        <button type="button" class="filter-chip" data-filter="truck-suv">Trucks &amp; SUVs</button>
+                        <button type="button" class="filter-chip" data-filter="ev">EVs</button>
+                        <button type="button" class="filter-chip" data-filter="motorcycle">Bikes</button>
                     </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2016 Mercedes Benz E63 S</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2016_mercedes_e63s.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2019 Chevy 1500</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2019_chevy_1500.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2010 Audi R8</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2010_audi_r8.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2023 Mercedes Benz GLB 35 AMG</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2023_mercedes_glb35.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2020 Porsche 911 Carrera S</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2020_porsche_carrera.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2024 Ford F150 Lightning</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2024_ford_f150lightning.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2024 Volkswagen Golf R</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2024_vw_golf_r.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2004 Mitsubishi Evo</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2004_mitsubishi_evo.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2024 Ford Mustang Dark Horse</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2024_ford_mustang.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2024 Land Rover Defender</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2024_landrover_defender.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2018 Mazda Miata RF</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2018_mazda_miata.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2003 Infiniti G35</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2003_infiniti_g35.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2020 Porsche Cayman Gt4</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2020_porsche_gt4.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2023 Ford Bronco</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2023_ford_bronco.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2009 BMW 135i</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2009_bmw_135i.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2018 Audi SQ5</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2018_audi_sq5.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2017 Volkswagen Golf R</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2017_vw_golf_r.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2018 BMW M4</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2018_bmw_m4.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>1992 Nissan 240sx</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/1992_nissan_240sx.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2016 Chevy 2500</h3>
-                            <!-- <p>Detailed description of Car 11, including history and stories.</p> -->
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2016_chevy_2500.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2014 Chevy 1500</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2014_chevy_1500.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2000 Toyota 4runner</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2000_toyota_4runner.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2018 Tesla Model 3 Performance</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2018_tesla_model3perf.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2017 KTM 390 Duke</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2017_ktm_390duke.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2015 Lexus GS350 F-Sport</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2015_lexus_gs350.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2008 Volkswagen R32</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2008_vw_r32.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>1999 Ford F350</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/1999_ford_f350.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2004 Subaru Forester XT</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2004_subaru_foresterxt.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2002 Lexus IS300</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2002_lexus_is300.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2000 Suzuki GS500</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2000_suzuki_gs500.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2006 Mitsubishi Evo 9</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2006_mitsubishi_evo.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2006 Yamaha R6</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2006_yamaha_r6.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2014 Jeep Wrangler</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2014_jeep_wrangler.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2005 Chevy Malibu</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2005_chevy_malibu.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2013 Hyundai Genesis Coupe</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2013_hyundai_genesis.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>1997 Volkswagen Cabrio</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/1997_vw_cabrio.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2004 Infiniti G35</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2004_infiniti_g35.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>1989 Honda Civic</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/1989_honda_civic.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>2006 Toyota Prius</h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/2006_toyota_prius.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
-                <article class="blog-post">
-                    <div class="post-content">
-                        <div class="text-content">
-                            <h3>1994 Chevy Corsica </h3>
-                        </div>
-                        <div class="image-content">
-                            <img src="./pastCars/1994_chevy_corsica.jpg" class="popup-trigger" loading="lazy">
-                        </div>
-                    </div>
-                </article>
+                </div>
             </div>
+
+            <div class="past-cars-grid" id="past-cars-grid"></div>
+            <p class="empty-state" id="past-empty" hidden>No vehicles match your search or filter.</p>
         </section>
     </main>
-    <div id="popup" class="popup">
-        <span class="popup-close">&times;</span>
-        <img class="popup-content" id="popup-img">
+
+    <!-- Vehicle Maintenance & Fitment Modal -->
+    <div id="spec-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-car-title"
+        hidden>
+        <div class="modal-dialog" id="modal-dialog">
+            <div class="modal-header">
+                <div class="modal-badges" id="modal-badges"></div>
+                <div class="modal-header-actions">
+                    <button type="button" class="modal-nav-btn" id="modal-prev" aria-label="Previous vehicle">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="15 18 9 12 15 6"></polyline>
+                        </svg>
+                    </button>
+                    <button type="button" class="modal-nav-btn" id="modal-next" aria-label="Next vehicle">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="9 18 15 12 9 6"></polyline>
+                        </svg>
+                    </button>
+                    <button type="button" class="modal-close-btn" id="modal-close" aria-label="Close maintenance modal">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+        </div>
     </div>
+
+    <!-- Full-Screen Photo Lightbox -->
+    <div id="photo-lightbox" class="lightbox-backdrop" role="dialog" aria-modal="true"
+        aria-label="Full-size vehicle photo" hidden>
+        <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close full-size photo">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+        <img id="lightbox-img" class="lightbox-img" alt="">
+        <p id="lightbox-caption" class="lightbox-caption"></p>
+    </div>
+
+    <script src="cars-data.js"></script>
     <script src="script.js"></script>
 </body>
 
