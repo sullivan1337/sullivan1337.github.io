@@ -37,6 +37,30 @@ const bulkQualitySlider = document.getElementById('bulkQualitySlider');
 const bulkQualityValue = document.getElementById('bulkQualityValue');
 const resetBulkQualityBtn = document.getElementById('resetBulkQualityBtn');
 
+// Crop modal DOM elements
+const cropModal = document.getElementById('cropModal');
+const cropModalTitle = document.getElementById('cropModalTitle');
+const cropDimensionsSummary = document.getElementById('cropDimensionsSummary');
+const cropCanvasWrap = document.getElementById('cropCanvasWrap');
+const cropPreviewImage = document.getElementById('cropPreviewImage');
+const cropBox = document.getElementById('cropBox');
+const cropGrid = document.getElementById('cropGrid');
+const cropRatioPresets = document.getElementById('cropRatioPresets');
+const cropSwapRatioBtn = document.getElementById('cropSwapRatioBtn');
+const cropCustomRatioRow = document.getElementById('cropCustomRatioRow');
+const cropCustomW = document.getElementById('cropCustomW');
+const cropCustomH = document.getElementById('cropCustomH');
+const cropInputW = document.getElementById('cropInputW');
+const cropInputH = document.getElementById('cropInputH');
+const cropInputX = document.getElementById('cropInputX');
+const cropInputY = document.getElementById('cropInputY');
+const cropShowGrid = document.getElementById('cropShowGrid');
+const cropResetBtn = document.getElementById('cropResetBtn');
+const cropApplyBtn = document.getElementById('cropApplyBtn');
+
+// Crop editor state
+let cropEditorState = null;
+
 // Supported file types
 const imageTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
 const videoTypes = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo'];
@@ -52,6 +76,7 @@ clearAllBtn.addEventListener('click', clearAll);
 bulkDownloadBtn.addEventListener('click', downloadAllFiles);
 bulkQualitySlider.addEventListener('input', handleBulkQualityInput);
 resetBulkQualityBtn.addEventListener('click', resetBulkQuality);
+initCropModalListeners();
 
 // Initialize UI state
 processAllBtn.disabled = true;
@@ -453,6 +478,7 @@ async function encodeImageAtQuality(file, options) {
     baseQuality = null,
     targetBaseName,
     originalMimeType,
+    crop = null,
     useCache = false
   } = options;
 
@@ -460,9 +486,31 @@ async function encodeImageAtQuality(file, options) {
   const isLossyOriginal = originalMimeType === 'image/jpeg' || originalMimeType === 'image/webp';
   const outputMimeType = originalMimeType || 'image/png';
 
-  const { canvas, cached } = await getCanvasForImage(file, false, useCache);
+  const { canvas: sourceCanvas, cached } = await getCanvasForImage(file, false, useCache);
+  let workCanvas = sourceCanvas;
+  let createdWorkCanvas = false;
 
   try {
+    if (crop && crop.width > 0 && crop.height > 0) {
+      const sx = Math.max(0, Math.min(sourceCanvas.width - 1, Math.round(crop.x)));
+      const sy = Math.max(0, Math.min(sourceCanvas.height - 1, Math.round(crop.y)));
+      const sw = Math.max(1, Math.min(sourceCanvas.width - sx, Math.round(crop.width)));
+      const sh = Math.max(1, Math.min(sourceCanvas.height - sy, Math.round(crop.height)));
+
+      if (sx !== 0 || sy !== 0 || sw !== sourceCanvas.width || sh !== sourceCanvas.height) {
+        const cropCanvas = document.createElement('canvas');
+        cropCanvas.width = sw;
+        cropCanvas.height = sh;
+        const cropCtx = cropCanvas.getContext('2d');
+        if (!cropCtx) {
+          throw new Error('Failed to get crop canvas context');
+        }
+        cropCtx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+        workCanvas = cropCanvas;
+        createdWorkCanvas = true;
+      }
+    }
+
     let bestBlob = null;
     let resolvedBaseQuality = baseQuality;
 
@@ -470,7 +518,7 @@ async function encodeImageAtQuality(file, options) {
       if (clampedQuality >= 100) {
         // Adaptive quality at 100% prevents re-encoding from inflating file size
         let chosenQuality = 0.88;
-        bestBlob = await encodeCanvasBlob(canvas, outputMimeType, chosenQuality);
+        bestBlob = await encodeCanvasBlob(workCanvas, outputMimeType, chosenQuality);
         if (!bestBlob) {
           throw new Error('Failed to create blob');
         }
@@ -478,7 +526,7 @@ async function encodeImageAtQuality(file, options) {
         if (bestBlob.size > file.size) {
           const fallbackQualities = [0.82, 0.76, 0.70, 0.64, 0.58];
           for (const candidateQuality of fallbackQualities) {
-            const candidate = await encodeCanvasBlob(canvas, outputMimeType, candidateQuality);
+            const candidate = await encodeCanvasBlob(workCanvas, outputMimeType, candidateQuality);
             if (!candidate) continue;
             if (candidate.size < bestBlob.size) {
               bestBlob = candidate;
@@ -494,20 +542,20 @@ async function encodeImageAtQuality(file, options) {
         // Scale monotonically relative to the image's baseline quality
         const effectiveBase = resolvedBaseQuality ?? 0.88;
         const canvasQuality = Math.max(0.05, Math.min(0.98, effectiveBase * (clampedQuality / 100)));
-        bestBlob = await encodeCanvasBlob(canvas, outputMimeType, canvasQuality);
+        bestBlob = await encodeCanvasBlob(workCanvas, outputMimeType, canvasQuality);
         if (!bestBlob) {
           throw new Error('Failed to create blob');
         }
       }
     } else if (clampedQuality >= 100) {
       // Lossless re-encode keeping the original PNG/GIF format
-      bestBlob = await encodeCanvasBlob(canvas, outputMimeType);
+      bestBlob = await encodeCanvasBlob(workCanvas, outputMimeType);
       if (!bestBlob) {
         throw new Error('Failed to create blob');
       }
     } else {
       // Compress PNG in-place via indexed-color palette quantization (stays image/png)
-      bestBlob = await encodeIndexedPngBlob(canvas, clampedQuality);
+      bestBlob = await encodeIndexedPngBlob(workCanvas, clampedQuality);
       if (!bestBlob) {
         throw new Error('Failed to create blob');
       }
@@ -524,12 +572,18 @@ async function encodeImageAtQuality(file, options) {
       newSize: bestBlob.size,
       outputMimeType: finalMimeType,
       baseQuality: resolvedBaseQuality,
-      quality: clampedQuality
+      quality: clampedQuality,
+      naturalWidth: sourceCanvas.width,
+      naturalHeight: sourceCanvas.height
     };
   } finally {
+    if (createdWorkCanvas) {
+      workCanvas.width = 0;
+      workCanvas.height = 0;
+    }
     if (!cached) {
-      canvas.width = 0;
-      canvas.height = 0;
+      sourceCanvas.width = 0;
+      sourceCanvas.height = 0;
     }
   }
 }
@@ -626,6 +680,7 @@ async function reencodeResult(result, quality, useCache) {
       baseQuality: result.baseQuality,
       targetBaseName: result.targetBaseName,
       originalMimeType: result.originalMimeType,
+      crop: result.crop || null,
       useCache
     });
 
@@ -639,6 +694,8 @@ async function reencodeResult(result, quality, useCache) {
     result.outputMimeType = encoded.outputMimeType;
     result.baseQuality = encoded.baseQuality;
     result.quality = encoded.quality;
+    if (encoded.naturalWidth) result.naturalWidth = encoded.naturalWidth;
+    if (encoded.naturalHeight) result.naturalHeight = encoded.naturalHeight;
 
     updateResultItemDOM(result);
     updateResultsSummary();
@@ -699,6 +756,23 @@ function syncResultSliderUI(result, isRecalculating = false) {
   }
 }
 
+function getCropSummaryLabel(crop) {
+  if (!crop) return '';
+  let ratioSuffix = '';
+  if (crop.ratioKey && crop.ratioKey !== 'free') {
+    if (crop.ratioKey === 'custom' && crop.customW && crop.customH) {
+      ratioSuffix = ` (${crop.customW}:${crop.customH})`;
+    } else if (crop.ratioKey === 'golden') {
+      ratioSuffix = crop.goldenLandscape === false ? ' (1:1.618)' : ' (1.618:1)';
+    } else if (crop.ratioKey === 'original') {
+      ratioSuffix = ' (Original)';
+    } else {
+      ratioSuffix = ` (${crop.ratioKey})`;
+    }
+  }
+  return `Cropped: ${Math.round(crop.width)} × ${Math.round(crop.height)} px${ratioSuffix}`;
+}
+
 function updateResultItemDOM(result) {
   const item = resultsList.querySelector(`.result-item[data-result-id="${result.id}"]`);
   if (!item) return;
@@ -706,6 +780,9 @@ function updateResultItemDOM(result) {
   const nameEl = item.querySelector('.result-name');
   const sizeEl = item.querySelector('.result-size');
   const thumbEl = item.querySelector('.result-thumbnail');
+  const cropMetaEl = item.querySelector('.result-crop-meta');
+  const cropLabelEl = item.querySelector('.result-crop-label');
+  const cropBtn = item.querySelector('.btn-crop');
 
   if (nameEl) {
     nameEl.textContent = result.processed.name;
@@ -718,6 +795,18 @@ function updateResultItemDOM(result) {
     const thumbnailUrl = URL.createObjectURL(result.processed);
     thumbEl.onload = () => URL.revokeObjectURL(thumbnailUrl);
     thumbEl.src = thumbnailUrl;
+  }
+  if (cropMetaEl && cropLabelEl) {
+    if (result.crop) {
+      cropLabelEl.textContent = getCropSummaryLabel(result.crop);
+      cropMetaEl.style.display = 'flex';
+    } else {
+      cropLabelEl.textContent = '';
+      cropMetaEl.style.display = 'none';
+    }
+  }
+  if (cropBtn) {
+    cropBtn.classList.toggle('is-cropped', Boolean(result.crop));
   }
 
   syncResultSliderUI(result, false);
@@ -914,6 +1003,9 @@ function removeFile(index) {
     clearCanvasCache(removedFile);
     const matchedResults = processedFiles.filter((pf) => pf.original === removedFile);
     matchedResults.forEach((result) => {
+      if (cropEditorState && cropEditorState.resultId === result.id) {
+        closeCropModal();
+      }
       if (perImageTimers.has(result.id)) {
         clearTimeout(perImageTimers.get(result.id));
         perImageTimers.delete(result.id);
@@ -964,6 +1056,7 @@ function clearAll() {
     }
     perImageTimers.clear();
     clearCanvasCache();
+    closeCropModal();
 
     filesToProcess = [];
     processedFiles = [];
@@ -1097,7 +1190,10 @@ async function processImage(file, shouldSanitize = false, fileType = 'image', fi
     baseQuality: encoded.baseQuality,
     originalMimeType,
     outputMimeType: encoded.outputMimeType,
-    targetBaseName
+    targetBaseName,
+    naturalWidth: encoded.naturalWidth,
+    naturalHeight: encoded.naturalHeight,
+    crop: null
   };
 }
 
@@ -1170,6 +1266,27 @@ function addResultItem(result) {
     `
     : '';
 
+  const cropMetaHTML = isImage
+    ? `
+      <div class="result-crop-meta" style="display: ${result.crop ? 'flex' : 'none'};" onclick="event.stopPropagation()">
+        <span class="result-crop-label">${escapeHtml(getCropSummaryLabel(result.crop))}</span>
+        <button type="button" class="btn-reset-quality" onclick="resetItemCrop(${result.id})" title="Remove crop">Reset</button>
+      </div>
+    `
+    : '';
+
+  const cropBtnHTML = isImage
+    ? `
+      <button type="button" class="btn-crop${result.crop ? ' is-cropped' : ''}" onclick="event.stopPropagation(); openCropModal(${result.id})" title="Crop image">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/>
+          <path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/>
+        </svg>
+        Crop
+      </button>
+    `
+    : '';
+
   item.innerHTML = `
     <div class="result-main">
       <div class="result-info" onclick="showProcessedMetadata(${result.id})" style="cursor: pointer;">
@@ -1177,16 +1294,20 @@ function addResultItem(result) {
         <div class="result-details">
           <div class="result-name">${escapeHtml(result.processed.name)}</div>
           ${sizeBlockHTML}
+          ${cropMetaHTML}
         </div>
       </div>
-      <button class="btn-download" onclick="event.stopPropagation(); downloadFile(${result.id})" title="Download">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="7 10 12 15 17 10"/>
-          <line x1="12" y1="15" x2="12" y2="3"/>
-        </svg>
-        Download
-      </button>
+      <div class="result-actions">
+        ${cropBtnHTML}
+        <button class="btn-download" onclick="event.stopPropagation(); downloadFile(${result.id})" title="Download">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Download
+        </button>
+      </div>
     </div>
     ${qualityRowHTML}
   `;
@@ -1486,6 +1607,560 @@ function formatMetadataValue(key, value, allMetadata = {}) {
   return String(value);
 }
 
+// ========================
+// Per-Image Crop Tool
+// ========================
+
+const GOLDEN_RATIO = 1.6180339887;
+const SWAP_PRESET_PAIRS = {
+  '16:9': '9:16',
+  '9:16': '16:9',
+  '4:3': '3:4',
+  '3:4': '4:3',
+  '3:2': '2:3',
+  '2:3': '3:2'
+};
+
+function clampVal(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function getRatioNumber(ratioKey, imgW, imgH, customW, customH, goldenLandscape = true) {
+  if (!ratioKey || ratioKey === 'free') return null;
+  if (ratioKey === 'original') return imgW > 0 && imgH > 0 ? imgW / imgH : null;
+  if (ratioKey === 'golden') return goldenLandscape ? GOLDEN_RATIO : 1 / GOLDEN_RATIO;
+  if (ratioKey === 'custom') {
+    const w = parseFloat(customW);
+    const h = parseFloat(customH);
+    return w > 0 && h > 0 ? w / h : null;
+  }
+  const parts = ratioKey.split(':');
+  if (parts.length === 2) {
+    const w = parseFloat(parts[0]);
+    const h = parseFloat(parts[1]);
+    if (w > 0 && h > 0) return w / h;
+  }
+  return null;
+}
+
+function computeCenteredRatioCrop(imgW, imgH, ratio) {
+  if (!ratio || ratio <= 0) {
+    return { x: 0, y: 0, width: imgW, height: imgH };
+  }
+  let width;
+  let height;
+  if (imgW / imgH > ratio) {
+    height = imgH;
+    width = height * ratio;
+  } else {
+    width = imgW;
+    height = width / ratio;
+  }
+  width = clampVal(width, 1, imgW);
+  height = clampVal(height, 1, imgH);
+  return {
+    x: (imgW - width) / 2,
+    y: (imgH - height) / 2,
+    width,
+    height
+  };
+}
+
+function initCropModalListeners() {
+  if (!cropModal) return;
+
+  // Aspect ratio preset buttons
+  if (cropRatioPresets) {
+    cropRatioPresets.addEventListener('click', (e) => {
+      const btn = e.target.closest('.ratio-pill');
+      if (!btn || !cropEditorState) return;
+      selectCropRatio(btn.dataset.ratio);
+    });
+  }
+
+  // Swap aspect ratio W <-> H
+  if (cropSwapRatioBtn) {
+    cropSwapRatioBtn.addEventListener('click', () => {
+      if (!cropEditorState) return;
+      swapCropRatio();
+    });
+  }
+
+  // Custom aspect ratio inputs
+  const handleCustomRatioChange = () => {
+    if (!cropEditorState) return;
+    const w = parseFloat(cropCustomW.value);
+    const h = parseFloat(cropCustomH.value);
+    cropEditorState.customW = w;
+    cropEditorState.customH = h;
+    if (w > 0 && h > 0) {
+      const fitted = computeCenteredRatioCrop(cropEditorState.imgW, cropEditorState.imgH, w / h);
+      Object.assign(cropEditorState, fitted);
+      renderCropEditorUI();
+    }
+  };
+  if (cropCustomW) cropCustomW.addEventListener('input', handleCustomRatioChange);
+  if (cropCustomH) cropCustomH.addEventListener('input', handleCustomRatioChange);
+
+  // Manual pixel coordinate inputs
+  if (cropInputX) cropInputX.addEventListener('change', () => applyManualCoordInput('x'));
+  if (cropInputY) cropInputY.addEventListener('change', () => applyManualCoordInput('y'));
+  if (cropInputW) cropInputW.addEventListener('change', () => applyManualCoordInput('width'));
+  if (cropInputH) cropInputH.addEventListener('change', () => applyManualCoordInput('height'));
+
+  // Rule-of-thirds grid toggle
+  if (cropShowGrid) {
+    cropShowGrid.addEventListener('change', () => {
+      if (cropGrid) {
+        cropGrid.classList.toggle('hidden', !cropShowGrid.checked);
+      }
+    });
+  }
+
+  // Reset & Apply buttons
+  if (cropResetBtn) {
+    cropResetBtn.addEventListener('click', () => {
+      if (!cropEditorState) return;
+      cropEditorState.ratioKey = 'free';
+      cropEditorState.x = 0;
+      cropEditorState.y = 0;
+      cropEditorState.width = cropEditorState.imgW;
+      cropEditorState.height = cropEditorState.imgH;
+      renderCropEditorUI();
+    });
+  }
+  if (cropApplyBtn) {
+    cropApplyBtn.addEventListener('click', applyCropSelection);
+  }
+
+  // Interactive pointer drag for move & 8 resize handles
+  if (cropBox) {
+    cropBox.addEventListener('pointerdown', handleCropPointerDown);
+  }
+  window.addEventListener('pointermove', handleCropPointerMove);
+  window.addEventListener('pointerup', handleCropPointerUp);
+  window.addEventListener('pointercancel', handleCropPointerUp);
+
+  // Keyboard escape closes open modals
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (cropModal && cropModal.style.display === 'flex') {
+        closeCropModal();
+      } else {
+        const metaModal = document.getElementById('metadataModal');
+        if (metaModal && metaModal.style.display === 'flex') {
+          closeMetadataModal();
+        }
+      }
+    }
+  });
+}
+
+function openCropModal(resultId) {
+  const result = processedFiles.find((r) => r.id === resultId);
+  if (!result || result.type !== 'image' || !cropModal) return;
+
+  // Clean up any previous preview URL
+  if (cropEditorState && cropEditorState.objectUrl) {
+    URL.revokeObjectURL(cropEditorState.objectUrl);
+  }
+
+  const objectUrl = URL.createObjectURL(result.original);
+  cropModalTitle.textContent = `Crop: ${result.processed.name}`;
+  cropModal.style.display = 'flex';
+
+  const existing = result.crop;
+  cropEditorState = {
+    resultId: result.id,
+    objectUrl,
+    imgW: result.naturalWidth || 1,
+    imgH: result.naturalHeight || 1,
+    x: existing ? existing.x : 0,
+    y: existing ? existing.y : 0,
+    width: existing ? existing.width : (result.naturalWidth || 1),
+    height: existing ? existing.height : (result.naturalHeight || 1),
+    ratioKey: existing ? (existing.ratioKey || 'free') : 'free',
+    customW: existing && existing.customW ? existing.customW : 16,
+    customH: existing && existing.customH ? existing.customH : 9,
+    goldenLandscape: existing && existing.goldenLandscape !== undefined ? existing.goldenLandscape : true,
+    drag: null
+  };
+
+  cropPreviewImage.onload = () => {
+    if (!cropEditorState || cropEditorState.objectUrl !== objectUrl) return;
+    const natW = cropPreviewImage.naturalWidth || result.naturalWidth || 1;
+    const natH = cropPreviewImage.naturalHeight || result.naturalHeight || 1;
+    cropEditorState.imgW = natW;
+    cropEditorState.imgH = natH;
+    result.naturalWidth = natW;
+    result.naturalHeight = natH;
+
+    if (!existing) {
+      cropEditorState.x = 0;
+      cropEditorState.y = 0;
+      cropEditorState.width = natW;
+      cropEditorState.height = natH;
+    } else {
+      cropEditorState.x = clampVal(existing.x, 0, Math.max(0, natW - 1));
+      cropEditorState.y = clampVal(existing.y, 0, Math.max(0, natH - 1));
+      cropEditorState.width = clampVal(existing.width, 1, natW - cropEditorState.x);
+      cropEditorState.height = clampVal(existing.height, 1, natH - cropEditorState.y);
+    }
+    renderCropEditorUI();
+  };
+
+  cropPreviewImage.src = objectUrl;
+  renderCropEditorUI();
+}
+
+function closeCropModal() {
+  if (!cropModal) return;
+  cropModal.style.display = 'none';
+  if (cropEditorState && cropEditorState.objectUrl) {
+    URL.revokeObjectURL(cropEditorState.objectUrl);
+  }
+  if (cropPreviewImage) {
+    cropPreviewImage.onload = null;
+    cropPreviewImage.removeAttribute('src');
+  }
+  cropEditorState = null;
+}
+
+function selectCropRatio(ratioKey) {
+  if (!cropEditorState) return;
+  cropEditorState.ratioKey = ratioKey;
+  if (ratioKey === 'golden') {
+    cropEditorState.goldenLandscape = true;
+  }
+
+  if (ratioKey !== 'free') {
+    const ratio = getRatioNumber(
+      ratioKey,
+      cropEditorState.imgW,
+      cropEditorState.imgH,
+      cropEditorState.customW,
+      cropEditorState.customH,
+      cropEditorState.goldenLandscape
+    );
+    if (ratio) {
+      const fitted = computeCenteredRatioCrop(cropEditorState.imgW, cropEditorState.imgH, ratio);
+      Object.assign(cropEditorState, fitted);
+    }
+  }
+  renderCropEditorUI();
+}
+
+function swapCropRatio() {
+  if (!cropEditorState) return;
+  const { ratioKey, imgW, imgH } = cropEditorState;
+  if (ratioKey === 'free' || ratioKey === '1:1') return;
+
+  if (SWAP_PRESET_PAIRS[ratioKey]) {
+    cropEditorState.ratioKey = SWAP_PRESET_PAIRS[ratioKey];
+  } else if (ratioKey === 'golden') {
+    cropEditorState.goldenLandscape = !cropEditorState.goldenLandscape;
+  } else if (ratioKey === 'custom') {
+    const tmp = cropEditorState.customW;
+    cropEditorState.customW = cropEditorState.customH;
+    cropEditorState.customH = tmp;
+  } else if (ratioKey === 'original') {
+    cropEditorState.ratioKey = 'custom';
+    cropEditorState.customW = imgH;
+    cropEditorState.customH = imgW;
+  } else {
+    const parts = ratioKey.split(':');
+    if (parts.length === 2) {
+      cropEditorState.ratioKey = 'custom';
+      cropEditorState.customW = parseFloat(parts[1]);
+      cropEditorState.customH = parseFloat(parts[0]);
+    }
+  }
+
+  const ratio = getRatioNumber(
+    cropEditorState.ratioKey,
+    imgW,
+    imgH,
+    cropEditorState.customW,
+    cropEditorState.customH,
+    cropEditorState.goldenLandscape
+  );
+  if (ratio) {
+    const fitted = computeCenteredRatioCrop(imgW, imgH, ratio);
+    Object.assign(cropEditorState, fitted);
+  }
+  renderCropEditorUI();
+}
+
+function applyManualCoordInput(changedField) {
+  if (!cropEditorState) return;
+  const { imgW, imgH } = cropEditorState;
+  const ratio = getRatioNumber(
+    cropEditorState.ratioKey,
+    imgW,
+    imgH,
+    cropEditorState.customW,
+    cropEditorState.customH,
+    cropEditorState.goldenLandscape
+  );
+
+  let x = parseFloat(cropInputX.value);
+  let y = parseFloat(cropInputY.value);
+  let w = parseFloat(cropInputW.value);
+  let h = parseFloat(cropInputH.value);
+
+  if (!Number.isFinite(x)) x = cropEditorState.x;
+  if (!Number.isFinite(y)) y = cropEditorState.y;
+  if (!Number.isFinite(w)) w = cropEditorState.width;
+  if (!Number.isFinite(h)) h = cropEditorState.height;
+
+  if (changedField === 'x' || changedField === 'y') {
+    x = clampVal(Math.round(x), 0, Math.max(0, imgW - Math.round(cropEditorState.width)));
+    y = clampVal(Math.round(y), 0, Math.max(0, imgH - Math.round(cropEditorState.height)));
+    cropEditorState.x = x;
+    cropEditorState.y = y;
+  } else if (changedField === 'width') {
+    if (ratio) {
+      const maxW = Math.min(imgW, imgH * ratio);
+      const minW = Math.min(maxW, Math.max(1, ratio));
+      w = clampVal(w, minW, maxW);
+      h = w / ratio;
+    } else {
+      w = clampVal(w, 1, imgW);
+      h = clampVal(cropEditorState.height, 1, imgH);
+    }
+    cropEditorState.width = w;
+    cropEditorState.height = h;
+    cropEditorState.x = clampVal(cropEditorState.x, 0, imgW - w);
+    cropEditorState.y = clampVal(cropEditorState.y, 0, imgH - h);
+  } else if (changedField === 'height') {
+    if (ratio) {
+      const maxH = Math.min(imgH, imgW / ratio);
+      const minH = Math.min(maxH, Math.max(1, 1 / ratio));
+      h = clampVal(h, minH, maxH);
+      w = h * ratio;
+    } else {
+      h = clampVal(h, 1, imgH);
+      w = clampVal(cropEditorState.width, 1, imgW);
+    }
+    cropEditorState.width = w;
+    cropEditorState.height = h;
+    cropEditorState.x = clampVal(cropEditorState.x, 0, imgW - w);
+    cropEditorState.y = clampVal(cropEditorState.y, 0, imgH - h);
+  }
+
+  renderCropEditorUI();
+}
+
+function handleCropPointerDown(e) {
+  if (!cropEditorState || !cropPreviewImage) return;
+  const handleEl = e.target.closest('[data-handle]');
+  if (!handleEl) return;
+
+  const rect = cropPreviewImage.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+
+  e.preventDefault();
+  cropEditorState.drag = {
+    type: handleEl.dataset.handle,
+    pointerId: e.pointerId,
+    startClientX: e.clientX,
+    startClientY: e.clientY,
+    scaleX: cropEditorState.imgW / rect.width,
+    scaleY: cropEditorState.imgH / rect.height,
+    start: {
+      x: cropEditorState.x,
+      y: cropEditorState.y,
+      width: cropEditorState.width,
+      height: cropEditorState.height
+    }
+  };
+}
+
+function handleCropPointerMove(e) {
+  if (!cropEditorState || !cropEditorState.drag) return;
+  const { drag, imgW, imgH } = cropEditorState;
+  if (e.pointerId !== drag.pointerId) return;
+
+  const dx = (e.clientX - drag.startClientX) * drag.scaleX;
+  const dy = (e.clientY - drag.startClientY) * drag.scaleY;
+  const start = drag.start;
+  const minDim = Math.min(20, imgW, imgH);
+  const ratio = getRatioNumber(
+    cropEditorState.ratioKey,
+    imgW,
+    imgH,
+    cropEditorState.customW,
+    cropEditorState.customH,
+    cropEditorState.goldenLandscape
+  );
+
+  if (drag.type === 'move') {
+    cropEditorState.x = clampVal(start.x + dx, 0, imgW - start.width);
+    cropEditorState.y = clampVal(start.y + dy, 0, imgH - start.height);
+    renderCropEditorUI();
+    return;
+  }
+
+  const isCorner = drag.type.length === 2;
+
+  if (!ratio) {
+    // Free-form resize
+    let left = start.x;
+    let top = start.y;
+    let right = start.x + start.width;
+    let bottom = start.y + start.height;
+
+    if (drag.type.includes('w')) left = clampVal(start.x + dx, 0, right - minDim);
+    if (drag.type.includes('e')) right = clampVal(start.x + start.width + dx, left + minDim, imgW);
+    if (drag.type.includes('n')) top = clampVal(start.y + dy, 0, bottom - minDim);
+    if (drag.type.includes('s')) bottom = clampVal(start.y + start.height + dy, top + minDim, imgH);
+
+    cropEditorState.x = left;
+    cropEditorState.y = top;
+    cropEditorState.width = right - left;
+    cropEditorState.height = bottom - top;
+  } else if (isCorner) {
+    // Ratio-locked corner resize anchored at opposite corner
+    const anchorX = drag.type.includes('w') ? start.x + start.width : start.x;
+    const anchorY = drag.type.includes('n') ? start.y + start.height : start.y;
+    const maxW = drag.type.includes('w') ? anchorX : imgW - anchorX;
+    const maxH = drag.type.includes('n') ? anchorY : imgH - anchorY;
+
+    const rawW = drag.type.includes('w') ? start.width - dx : start.width + dx;
+    const rawH = drag.type.includes('n') ? start.height - dy : start.height + dy;
+
+    // Smooth orthogonal projection onto the aspect ratio vector (ratio, 1)
+    const t = (rawW * ratio + rawH) / (ratio * ratio + 1);
+    const maxWFit = Math.min(maxW, maxH * ratio);
+    const minWFit = Math.min(maxWFit, Math.max(minDim, minDim * ratio));
+    const newW = clampVal(t * ratio, minWFit, maxWFit);
+    const newH = newW / ratio;
+
+    cropEditorState.width = newW;
+    cropEditorState.height = newH;
+    cropEditorState.x = drag.type.includes('w') ? anchorX - newW : anchorX;
+    cropEditorState.y = drag.type.includes('n') ? anchorY - newH : anchorY;
+  } else if (drag.type === 'e' || drag.type === 'w') {
+    // Ratio-locked horizontal edge resize
+    const anchorX = drag.type === 'w' ? start.x + start.width : start.x;
+    const centerY = start.y + start.height / 2;
+    const maxW = drag.type === 'w' ? anchorX : imgW - anchorX;
+    const maxWFit = Math.min(maxW, imgH * ratio);
+    const minWFit = Math.min(maxWFit, Math.max(minDim, minDim * ratio));
+    const rawW = drag.type === 'w' ? start.width - dx : start.width + dx;
+    const newW = clampVal(rawW, minWFit, maxWFit);
+    const newH = newW / ratio;
+
+    cropEditorState.width = newW;
+    cropEditorState.height = newH;
+    cropEditorState.x = drag.type === 'w' ? anchorX - newW : anchorX;
+    cropEditorState.y = clampVal(centerY - newH / 2, 0, imgH - newH);
+  } else if (drag.type === 'n' || drag.type === 's') {
+    // Ratio-locked vertical edge resize
+    const anchorY = drag.type === 'n' ? start.y + start.height : start.y;
+    const centerX = start.x + start.width / 2;
+    const maxH = drag.type === 'n' ? anchorY : imgH - anchorY;
+    const maxHFit = Math.min(maxH, imgW / ratio);
+    const minHFit = Math.min(maxHFit, Math.max(minDim, minDim / ratio));
+    const rawH = drag.type === 'n' ? start.height - dy : start.height + dy;
+    const newH = clampVal(rawH, minHFit, maxHFit);
+    const newW = newH * ratio;
+
+    cropEditorState.width = newW;
+    cropEditorState.height = newH;
+    cropEditorState.y = drag.type === 'n' ? anchorY - newH : anchorY;
+    cropEditorState.x = clampVal(centerX - newW / 2, 0, imgW - newW);
+  }
+
+  renderCropEditorUI();
+}
+
+function handleCropPointerUp(e) {
+  if (!cropEditorState || !cropEditorState.drag) return;
+  if (e.pointerId !== cropEditorState.drag.pointerId) return;
+  cropEditorState.drag = null;
+}
+
+function renderCropEditorUI() {
+  if (!cropEditorState) return;
+  const { imgW, imgH, x, y, width, height, ratioKey, customW, customH } = cropEditorState;
+
+  if (cropBox && imgW > 0 && imgH > 0) {
+    cropBox.style.left = `${(x / imgW) * 100}%`;
+    cropBox.style.top = `${(y / imgH) * 100}%`;
+    cropBox.style.width = `${(width / imgW) * 100}%`;
+    cropBox.style.height = `${(height / imgH) * 100}%`;
+  }
+
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.max(1, Math.round(width));
+  const rh = Math.max(1, Math.round(height));
+
+  if (cropInputX && document.activeElement !== cropInputX) cropInputX.value = String(rx);
+  if (cropInputY && document.activeElement !== cropInputY) cropInputY.value = String(ry);
+  if (cropInputW && document.activeElement !== cropInputW) cropInputW.value = String(rw);
+  if (cropInputH && document.activeElement !== cropInputH) cropInputH.value = String(rh);
+
+  if (cropDimensionsSummary) {
+    cropDimensionsSummary.textContent = `Original: ${imgW} × ${imgH} px  →  Crop: ${rw} × ${rh} px`;
+  }
+
+  if (cropRatioPresets) {
+    cropRatioPresets.querySelectorAll('.ratio-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.ratio === ratioKey);
+    });
+  }
+
+  if (cropCustomRatioRow) {
+    cropCustomRatioRow.style.display = ratioKey === 'custom' ? 'flex' : 'none';
+  }
+  if (cropCustomW && document.activeElement !== cropCustomW) {
+    cropCustomW.value = String(customW);
+  }
+  if (cropCustomH && document.activeElement !== cropCustomH) {
+    cropCustomH.value = String(customH);
+  }
+  if (cropSwapRatioBtn) {
+    cropSwapRatioBtn.style.display = ratioKey !== 'free' && ratioKey !== '1:1' ? 'inline-block' : 'none';
+  }
+}
+
+async function applyCropSelection() {
+  if (!cropEditorState) return;
+  const result = processedFiles.find((r) => r.id === cropEditorState.resultId);
+  if (!result) {
+    closeCropModal();
+    return;
+  }
+
+  const { imgW, imgH, ratioKey, customW, customH, goldenLandscape } = cropEditorState;
+  const x = clampVal(Math.round(cropEditorState.x), 0, Math.max(0, imgW - 1));
+  const y = clampVal(Math.round(cropEditorState.y), 0, Math.max(0, imgH - 1));
+  const width = clampVal(Math.round(cropEditorState.width), 1, imgW - x);
+  const height = clampVal(Math.round(cropEditorState.height), 1, imgH - y);
+
+  const isFullImage = x === 0 && y === 0 && width === imgW && height === imgH;
+  result.crop = isFullImage
+    ? null
+    : { x, y, width, height, ratioKey, customW, customH, goldenLandscape };
+  result.baseQuality = null;
+
+  closeCropModal();
+  syncResultSliderUI(result, true);
+  await reencodeResult(result, result.quality, true);
+}
+
+async function resetItemCrop(resultId) {
+  const result = processedFiles.find((r) => r.id === resultId);
+  if (!result || result.type !== 'image' || !result.crop) return;
+
+  result.crop = null;
+  result.baseQuality = null;
+  syncResultSliderUI(result, true);
+  await reencodeResult(result, result.quality, true);
+}
+
 function closeMetadataModal() {
   const modal = document.getElementById('metadataModal');
   modal.style.display = 'none';
@@ -1497,6 +2172,9 @@ window.onclick = function(event) {
   if (event.target === modal) {
     closeMetadataModal();
   }
+  if (cropModal && event.target === cropModal) {
+    closeCropModal();
+  }
 };
 
 // Make functions available globally for onclick/oninput handlers
@@ -1507,3 +2185,6 @@ window.showProcessedMetadata = showProcessedMetadata;
 window.closeMetadataModal = closeMetadataModal;
 window.handlePerImageQualityInput = handlePerImageQualityInput;
 window.resetItemQuality = resetItemQuality;
+window.openCropModal = openCropModal;
+window.closeCropModal = closeCropModal;
+window.resetItemCrop = resetItemCrop;

@@ -118,6 +118,109 @@
     </div>
   </div>
 
+  <!-- Crop Modal -->
+  <div id="cropModal" class="modal">
+    <div class="modal-content crop-modal-content">
+      <div class="modal-header">
+        <div class="crop-modal-title-group">
+          <h2 id="cropModalTitle">Crop Image</h2>
+          <span id="cropDimensionsSummary" class="crop-dims-summary"></span>
+        </div>
+        <button type="button" class="modal-close" onclick="closeCropModal()" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body crop-modal-body">
+        <div class="crop-workspace">
+          <div class="crop-stage" id="cropStage">
+            <div class="crop-canvas-wrap" id="cropCanvasWrap">
+              <img id="cropPreviewImage" alt="Crop preview" draggable="false" />
+              <div class="crop-box" id="cropBox" data-handle="move">
+                <div class="crop-grid" id="cropGrid">
+                  <span class="crop-grid-line crop-grid-v1"></span>
+                  <span class="crop-grid-line crop-grid-v2"></span>
+                  <span class="crop-grid-line crop-grid-h1"></span>
+                  <span class="crop-grid-line crop-grid-h2"></span>
+                </div>
+                <div class="crop-handle handle-nw" data-handle="nw"></div>
+                <div class="crop-handle handle-n" data-handle="n"></div>
+                <div class="crop-handle handle-ne" data-handle="ne"></div>
+                <div class="crop-handle handle-e" data-handle="e"></div>
+                <div class="crop-handle handle-se" data-handle="se"></div>
+                <div class="crop-handle handle-s" data-handle="s"></div>
+                <div class="crop-handle handle-sw" data-handle="sw"></div>
+                <div class="crop-handle handle-w" data-handle="w"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="crop-sidebar">
+            <div class="crop-control-group">
+              <div class="crop-group-header">
+                <label class="crop-group-label">Aspect Ratio</label>
+                <button type="button" id="cropSwapRatioBtn" class="btn-crop-inline" title="Swap width and height ratio" style="display: none;">⇄ Swap</button>
+              </div>
+              <div class="crop-ratio-grid" id="cropRatioPresets">
+                <button type="button" class="ratio-pill active" data-ratio="free">Free</button>
+                <button type="button" class="ratio-pill" data-ratio="original">Original</button>
+                <button type="button" class="ratio-pill" data-ratio="1:1">1:1</button>
+                <button type="button" class="ratio-pill" data-ratio="16:9">16:9</button>
+                <button type="button" class="ratio-pill" data-ratio="9:16">9:16</button>
+                <button type="button" class="ratio-pill" data-ratio="4:3">4:3</button>
+                <button type="button" class="ratio-pill" data-ratio="3:4">3:4</button>
+                <button type="button" class="ratio-pill" data-ratio="3:2">3:2</button>
+                <button type="button" class="ratio-pill" data-ratio="2:3">2:3</button>
+                <button type="button" class="ratio-pill" data-ratio="4:5">4:5</button>
+                <button type="button" class="ratio-pill" data-ratio="21:9">21:9</button>
+                <button type="button" class="ratio-pill" data-ratio="golden">Golden</button>
+                <button type="button" class="ratio-pill" data-ratio="custom">Custom</button>
+              </div>
+              <div class="crop-custom-ratio" id="cropCustomRatioRow" style="display: none;">
+                <input type="number" id="cropCustomW" min="1" max="10000" step="any" value="16" aria-label="Custom aspect ratio width" />
+                <span class="custom-ratio-sep">:</span>
+                <input type="number" id="cropCustomH" min="1" max="10000" step="any" value="9" aria-label="Custom aspect ratio height" />
+              </div>
+            </div>
+
+            <div class="crop-control-group">
+              <label class="crop-group-label">Crop Area (px)</label>
+              <div class="crop-coords-grid">
+                <label class="crop-coord-field">
+                  <span>Width</span>
+                  <input type="number" id="cropInputW" min="1" step="1" />
+                </label>
+                <label class="crop-coord-field">
+                  <span>Height</span>
+                  <input type="number" id="cropInputH" min="1" step="1" />
+                </label>
+                <label class="crop-coord-field">
+                  <span>Left (X)</span>
+                  <input type="number" id="cropInputX" min="0" step="1" />
+                </label>
+                <label class="crop-coord-field">
+                  <span>Top (Y)</span>
+                  <input type="number" id="cropInputY" min="0" step="1" />
+                </label>
+              </div>
+            </div>
+
+            <div class="crop-control-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="cropShowGrid" checked />
+                <span>Show rule-of-thirds grid</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="crop-modal-footer">
+        <button type="button" id="cropResetBtn" class="btn btn-secondary">Reset to Full Image</button>
+        <div class="crop-footer-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeCropModal()">Cancel</button>
+          <button type="button" id="cropApplyBtn" class="btn btn-primary">Apply Crop</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="script.js"></script>
 </body>
 </html>
