@@ -1,61 +1,169 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>JSON/Text Diff Tool</title>
-  <link rel="stylesheet" href="styles.css"/>
-  <!-- Load Roboto font -->
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON / Text Diff Compare</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body class="dark-mode">
-  <header>
-    <div class="header-content">
-      <h1>JSON/Text Diff Tool</h1>
-      <div class="header-buttons">
-        <button id="resetBtn" class="reset-btn" title="Reset">Reset Page</button>
-        <button id="themeToggle" title="Toggle light/dark mode">☀️</button>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-badge" aria-hidden="true">±</div>
+        <div>
+          <h1 class="brand-title">JSON / Text Diff Compare</h1>
+          <p class="brand-subtitle">Git-style unified &amp; split diff with smart line-shift &amp; moved-line detection</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="toggleInputsBtn" class="btn btn-secondary" aria-expanded="true">
+          Hide Inputs
+        </button>
+        <button type="button" id="sampleBtn" class="btn btn-secondary" title="Load a sample JSON diff with shifted and moved lines">
+          Load Sample
+        </button>
+        <button type="button" id="resetBtn" class="btn btn-danger-outline" title="Clear both inputs and diff output">
+          Reset
+        </button>
+        <button type="button" id="themeToggle" class="btn btn-icon" title="Toggle light / dark mode" aria-label="Toggle light or dark mode">
+          ☀️
+        </button>
       </div>
     </div>
   </header>
-  <main class="container">
-    <!-- Input sections with text area, file upload, and line count -->
-    <div class="input-container">
-      <div class="input-section">
-        <label for="text1"><strong>Original</strong></label>
-        <textarea id="text1" rows="8" placeholder="Enter or paste original text here..."></textarea>
-        <input type="file" id="file1" accept=".json,.txt"/>
-        <div id="lineCount1" class="line-count"></div>
+
+  <main class="app-main">
+    <!-- Collapsible Input Panel -->
+    <section id="inputPanel" class="input-panel" aria-label="Input texts">
+      <div class="input-grid">
+        <div class="input-card" id="dropZone1">
+          <div class="input-card-header">
+            <div class="pane-title-group">
+              <span class="pane-dot pane-dot-old" aria-hidden="true"></span>
+              <label for="text1" class="pane-label">Original (A)</label>
+              <span id="fileName1" class="file-badge" hidden></span>
+            </div>
+            <div class="pane-actions">
+              <span id="lineCount1" class="pane-stats">0 lines</span>
+              <label for="file1" class="btn btn-xs btn-secondary file-trigger">Upload</label>
+              <input type="file" id="file1" accept=".json,.txt,.md,.js,.ts,.jsx,.tsx,.py,.html,.css,.xml,.yaml,.yml,.toml,.ini,.conf,.cfg,.log,.csv,.sql,.sh,.env,.rego,.go,.java,.c,.cpp,.h,.rs,.rb,.php,text/*" hidden />
+              <button type="button" id="clear1Btn" class="btn btn-xs btn-ghost" title="Clear Original">Clear</button>
+            </div>
+          </div>
+          <textarea id="text1" class="code-input" spellcheck="false" placeholder="Paste original text/JSON here, or drag &amp; drop a file..."></textarea>
+        </div>
+
+        <div class="swap-column">
+          <button type="button" id="swapBtn" class="btn swap-btn" title="Swap Original and Modified" aria-label="Swap Original and Modified">
+            ⇄
+          </button>
+        </div>
+
+        <div class="input-card" id="dropZone2">
+          <div class="input-card-header">
+            <div class="pane-title-group">
+              <span class="pane-dot pane-dot-new" aria-hidden="true"></span>
+              <label for="text2" class="pane-label">Modified (B)</label>
+              <span id="fileName2" class="file-badge" hidden></span>
+            </div>
+            <div class="pane-actions">
+              <span id="lineCount2" class="pane-stats">0 lines</span>
+              <label for="file2" class="btn btn-xs btn-secondary file-trigger">Upload</label>
+              <input type="file" id="file2" accept=".json,.txt,.md,.js,.ts,.jsx,.tsx,.py,.html,.css,.xml,.yaml,.yml,.toml,.ini,.conf,.cfg,.log,.csv,.sql,.sh,.env,.rego,.go,.java,.c,.cpp,.h,.rs,.rb,.php,text/*" hidden />
+              <button type="button" id="clear2Btn" class="btn btn-xs btn-ghost" title="Clear Modified">Clear</button>
+            </div>
+          </div>
+          <textarea id="text2" class="code-input" spellcheck="false" placeholder="Paste modified text/JSON here, or drag &amp; drop a file..."></textarea>
+        </div>
       </div>
-      <div class="input-section">
-        <label for="text2"><strong>Modified</strong></label>
-        <textarea id="text2" rows="8" placeholder="Enter or paste modified text here..."></textarea>
-        <input type="file" id="file2" accept=".json,.txt"/>
-        <div id="lineCount2" class="line-count"></div>
+
+      <div class="input-helpers">
+        <div class="helper-buttons">
+          <button type="button" id="formatJsonBtn" class="btn btn-xs btn-secondary" title="Format valid JSON in both panes">
+            { } Pretty JSON
+          </button>
+          <button type="button" id="sortJsonBtn" class="btn btn-xs btn-secondary" title="Format JSON and recursively sort object keys">
+            Sort JSON Keys
+          </button>
+        </div>
+        <span id="inputStatus" class="input-status" role="status" aria-live="polite"></span>
       </div>
-    </div>
-    <!-- Controls row with view mode toggles, options, copy button, and reset button -->
-    <div class="controls">
-      <div class="view-toggle">
-        <button id="inlineViewBtn">Inline View</button>
-        <button id="sideViewBtn" class="active">Side-by-Side View</button>
+    </section>
+
+    <!-- Sticky Diff Toolbar -->
+    <section id="diffToolbar" class="diff-toolbar" aria-label="Diff view options">
+      <div class="toolbar-group">
+        <div class="segmented" role="group" aria-label="Diff layout">
+          <button type="button" id="unifiedViewBtn" class="seg-btn active" aria-pressed="true">Unified (Git)</button>
+          <button type="button" id="splitViewBtn" class="seg-btn" aria-pressed="false">Split</button>
+        </div>
+
+        <label class="select-wrap" aria-label="Unchanged context lines">
+          <select id="contextLinesSelect" class="toolbar-select">
+            <option value="3" selected>Context: 3 lines</option>
+            <option value="1">Context: 1 line</option>
+            <option value="0">Changes only</option>
+            <option value="all">All lines</option>
+          </select>
+        </label>
       </div>
-      <label><input type="checkbox" id="ignore-space"> Ignore whitespace</label>
-      <label><input type="checkbox" id="ignore-case"> Ignore case</label>
-      <label><input type="checkbox" id="show-changes" checked> Show only changes</label>
-      <button id="copyBtn" title="Copy diff output">Copy Diff</button>
-    </div>
-    <!-- Summary area (no total line count here) -->
-    <div id="summary" class="summary"></div>
-    <!-- Diff output containers -->
-    <div id="diffOutput">
-      <div id="inline-diff" class="diff-view"></div>
-      <div id="side-by-side-diff" class="diff-view"></div>
-    </div>
+
+      <div class="toolbar-group toolbar-toggles">
+        <label class="toggle-chip" title="Wrap long lines to eliminate horizontal scrolling">
+          <input type="checkbox" id="wrapLines" checked />
+          <span>Wrap lines</span>
+        </label>
+        <label class="toggle-chip" title="Ignore leading/trailing and repeated spaces or tabs">
+          <input type="checkbox" id="ignoreSpace" />
+          <span>Ignore whitespace</span>
+        </label>
+        <label class="toggle-chip" title="Ignore uppercase/lowercase differences">
+          <input type="checkbox" id="ignoreCase" />
+          <span>Ignore case</span>
+        </label>
+        <label class="toggle-chip" title="Ignore leading line numbers like '12: ' or '12 | ' when comparing renumbered snippets">
+          <input type="checkbox" id="stripLineNums" />
+          <span>Strip pasted line #s</span>
+        </label>
+        <label class="toggle-chip" title="Hide lines that moved to a different line number without content changes">
+          <input type="checkbox" id="hideMoved" />
+          <span>Hide moved lines</span>
+        </label>
+      </div>
+
+      <div class="toolbar-group toolbar-actions">
+        <div class="nav-stepper" role="group" aria-label="Jump between diff hunks">
+          <button type="button" id="prevChangeBtn" class="btn btn-xs btn-secondary" title="Previous change hunk" aria-label="Previous change hunk" disabled>↑</button>
+          <span id="changeCounter" class="change-counter">0 / 0</span>
+          <button type="button" id="nextChangeBtn" class="btn btn-xs btn-secondary" title="Next change hunk" aria-label="Next change hunk" disabled>↓</button>
+        </div>
+        <button type="button" id="copyBtn" class="btn btn-xs btn-primary" title="Copy standard unified git diff patch">Copy Patch</button>
+        <button type="button" id="downloadBtn" class="btn btn-xs btn-secondary" title="Download unified .diff file">Download .diff</button>
+      </div>
+    </section>
+
+    <!-- Summary Strip -->
+    <section id="summary" class="summary-bar" aria-live="polite"></section>
+
+    <!-- Diff Output Viewport -->
+    <section id="diffOutput" class="diff-output wrap-enabled" aria-label="Diff comparison result">
+      <div id="emptyDiffState" class="empty-diff-state">
+        <div class="empty-icon" aria-hidden="true">⇄</div>
+        <h2>Paste text or drop two files to compare</h2>
+        <p>Long lines wrap cleanly in both <strong>Unified (Git)</strong> and <strong>Split</strong> views — no giant horizontal scroll. Moved blocks and shifted line numbers are detected automatically.</p>
+      </div>
+      <div id="unified-diff" class="diff-view" hidden></div>
+      <div id="split-diff" class="diff-view" hidden></div>
+    </section>
   </main>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsdiff/4.0.2/diff.min.js"></script>
+
   <script src="script.js"></script>
 </body>
+
 </html>
