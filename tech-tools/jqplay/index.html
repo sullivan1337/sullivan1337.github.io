@@ -2,173 +2,221 @@
 <html lang="en">
 
 <head>
-    <meta charset="utf-8">
-    <meta name="description" content="Jq Play Offline is a web assembly
-version of jqplay, allowing you to run the full featured
-jq in your browser, without sending anything to any backend.">
-    <link rel="icon" type="image/png" href="favicon.png">
-    <title>Jq Play Offline</title>
-    <script>
-      if('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/jq_offline/service_worker.js', { scope: '/jq_offline' })
-          .then(function(registration) {
-                console.log('Service Worker Registered');
-          })
-          .catch(e => {
-            console.log('Unable to register service worker', e);
-          });
-
-        navigator.serviceWorker.ready.then(function(registration) {
-           console.log('Service Worker Ready');
-        })
-        .catch(e => {
-          console.log('Service worker unable to get ready', e);
-        });
-      }
-    </script>
-    <link rel="stylesheet" href="style.css">
-    <script src="./aioli.js"></script>
-    <script defer type="module">
-      async function setup() {
-        // Populate the form from the url parameters
-        let params = (new URL(document.location)).searchParams;
-
-        let query = params.get('query');
-        if (query) {
-          document.getElementById("filter").value = query;
-        }
-        ['compact-output', 'sort-keys', 'raw-input', 'raw-output', 'slurp'].forEach(option => {
-          let p = params.get(option);
-          if (p === 'true') {
-            document.getElementById(option).checked = true;
-          }
-        });
-      }
-
-      async function jq() {
-        let data = document.getElementById("input-json").value;
-        let query = document.getElementById("filter").value;
-
-        let params = (new URL(document.location)).searchParams;
-        let options = ["--monochrome-output"];
-        ['compact-output', 'sort-keys', 'raw-input', 'raw-output', 'slurp'].forEach(option => {
-          let part = document.getElementById(option).checked;
-          if (part) {
-            params.set(option, true);
-            options.push('--' + option);
-          } else {
-            params.delete(option);
-          }
-        });
-
-        // Update url query params with current query
-        params.set('query', query);
-        const url = new URL(document.location);
-        url.search = params.toString();
-        window.history.replaceState({}, 'Jq Offline', url);
-
-        // Create mock JSON file
-        await CLI.fs.writeFile("test.json", data);
-
-        options.push(query);
-        options.push("test.json");
-
-        let output = await CLI.exec("jq", options);
-        document.getElementById("output-json").value = output;
-      }
-
-      // buffer and call the callback only after no activity for "interval": aka debounce
-      // This reduces load on the browser by avoiding jq evaluation while the user is typing
-      function debounce(callback, interval) {
-        let debounceTimeoutId;
-
-        return function(...args) {
-          clearTimeout(debounceTimeoutId);
-          debounceTimeoutId = setTimeout(() => callback.apply(this, args), interval);
-        };
-      }
-
-      let delayedJq = debounce(jq,  400);
-
-      setup();
-      let CLI = await new Aioli("jq/1.7");
-
-      document.getElementById("filter").addEventListener('input', delayedJq);
-      document.getElementById("input-json").addEventListener('input', delayedJq);
-      document.getElementById("compact-output").addEventListener('input', jq);
-      document.getElementById("sort-keys").addEventListener('input', jq);
-      document.getElementById("raw-input").addEventListener('input', jq);
-      document.getElementById("raw-output").addEventListener('input', jq);
-      document.getElementById("slurp").addEventListener('input', jq);
-      // Call jq the first time without any changes
-      jq();
-    </script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="jq Play Offline — Run jq 1.3–1.8 in your browser with scope-highlighted click/right-click filtering, compact CLI flags, valid JSON/CSV export, and optional local Tiny LLM." />
+  <title>jq Play Offline</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    if ("serviceWorker" in navigator && /^https?:$/i.test(location.protocol)) {
+      navigator.serviceWorker.register("./service_worker.js").catch(() => {});
+    }
+  </script>
 </head>
 
-<body>
-    <div id="top">
-        <h1>Jq Play Offline</h1>
-    </div>
-    <div id="content">
-        <div id="query">
-            <label id="filter-label" for="filter">Query</label>
-            <input
-              id="filter"
-              type="text"
-              name="filter"
-              autocapitalize="off"
-              autocomplete="on"
-              spellcheck="false"
-              autocorrect="off"
-              autofocus
-            />
-            <ul id="options">
-              <p>Options</p>
-              <li>
-                <input type="checkbox" id="compact-output" name="co">
-                <label for="compact-output" title="By default, jq pretty-prints JSON output. Using this option will result in more compact output by instead putting each JSON object on a single line.">--compact-output</label>
-              </li>
-              <li>
-                <input type="checkbox" id="sort-keys" name="sk">
-                <label for="sort-keys" title="Output the fields of each object with the keys in sorted order.">--sort-key</label>
-              </li>
-              <li>
-                <input type="checkbox" id="raw-input" name="ri">
-                <label for="raw-input" title="Don't parse the input as JSON. Instead, each line of text is passed to the filter as a string. If combined with --slurp, then the entire input is passed to the filter as a single long string.">--raw-input</label>
-              </li>
-              <li>
-                <input type="checkbox" id="raw-output" name="ro">
-                <label for="raw-output" title="With this option, if the filter's result is a string then it will be written directly to standard output rather than being formatted as a JSON string with quotes. This can be useful for making jq filters talk to non-JSON-based systems.">--raw-output</label>
-              </li>
-              <li>
-                <input type="checkbox" id="slurp" name="s">
-                <label for="slurp" title="Instead of running the filter for each JSON object in the input, read the entire input stream into a large array and run the filter just once.">--slurp</label>
-              </li>
-            </ul>
+<body class="dark-mode">
+  <!-- Top Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-badge" aria-hidden="true">jq</div>
+        <div class="brand-text">
+          <h1 class="brand-title">jq Play Offline</h1>
+          <p class="brand-subtitle" id="versionNotes" title="">In-browser WASM jq workbench</p>
         </div>
+      </div>
 
-        <div id="input">
-            <label id="input-label" for="input-json">Input</label>
+      <div class="header-controls">
+        <label class="version-pill" title="Target jq version — gates flags, syntax validation, context menu, and AI prompt rules">
+          <span class="version-label">Version</span>
+          <select id="versionSelect" aria-label="Select jq version"></select>
+        </label>
+        <button type="button" id="sampleBtn" class="btn btn-secondary">Sample</button>
+        <button type="button" id="recipesBtn" class="btn btn-secondary">Recipes</button>
+        <button type="button" id="resetBtn" class="btn btn-danger-outline">Reset</button>
+        <button type="button" id="themeToggle" class="btn btn-icon" title="Toggle light / dark mode" aria-label="Toggle light or dark mode">☀️</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <!-- Natural Language -> jq Bar (Instant + Opt-In Tiny Browser LLM) -->
+    <section class="ai-bar" aria-label="Natural language to jq helper">
+      <div class="ai-input-wrap">
+        <span class="ai-spark" aria-hidden="true">✦</span>
+        <input
+          type="text"
+          id="aiPrompt"
+          class="ai-input"
+          placeholder="Ask in plain English — e.g. &quot;extract the users names and ages into an array&quot;, &quot;count by role&quot;"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+      <div class="ai-actions">
+        <button type="button" id="aiGenerateBtn" class="btn btn-primary btn-sm">Generate jq</button>
+        <select id="llmModelSelect" class="mini-select llm-model-select" aria-label="Select local coder LLM size" title="Choose in-browser coder model (cached locally after first download)">
+          <option value="onnx-community/Qwen2.5-Coder-0.5B-Instruct" selected>0.5B · Fast</option>
+          <option value="Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC">1.5B · Smarter (WebGPU)</option>
+        </select>
+        <button type="button" id="loadLlmBtn" class="btn btn-secondary btn-sm" title="Opt-in download: Qwen2.5-Coder-0.5B-Instruct (4-bit ONNX, ~350 MB cached locally in browser via WebGPU/WASM)">
+          Load Tiny LLM (0.5B)
+        </button>
+        <button type="button" id="unloadLlmBtn" class="btn btn-secondary btn-sm" title="Terminate the LLM worker and free RAM/VRAM (keeps cached weights)" hidden>
+          Unload
+        </button>
+        <button type="button" id="deleteLlmCacheBtn" class="btn btn-danger-outline btn-sm" title="Unload model AND permanently delete cached LLM weights from browser Cache Storage" hidden>
+          Delete Model
+        </button>
+        <button type="button" id="aiLogsBtn" class="btn btn-ghost btn-sm" aria-expanded="false" aria-controls="aiLogsPanel" title="Inspect raw LLM prompts, outputs, validation errors &amp; worker events">
+          Logs (0)
+        </button>
+      </div>
+      <span id="aiStatus" class="ai-status" role="status" aria-live="polite"></span>
+
+      <!-- Collapsible LLM & NL→jq Troubleshooting Log Drawer -->
+      <div id="aiLogsPanel" class="ai-logs-panel" hidden>
+        <div class="ai-logs-header">
+          <strong>LLM &amp; NL→jq Troubleshooting Logs</strong>
+          <div class="ai-logs-actions">
+            <button type="button" id="copyAiLogsBtn" class="btn btn-xs btn-secondary">Copy JSON</button>
+            <button type="button" id="clearAiLogsBtn" class="btn btn-xs btn-ghost">Clear</button>
+            <button type="button" id="closeAiLogsBtn" class="btn btn-xs btn-ghost" aria-label="Close troubleshooting logs">✕</button>
+          </div>
+        </div>
+        <div id="aiLogsList" class="ai-logs-list">
+          <div class="ai-log-empty">No AI generation or LLM worker events yet.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Query Filter, Live Terminal Command & Compact Hover Options -->
+    <section class="query-panel" aria-label="jq query and flags">
+      <div class="query-row">
+        <label for="filter" class="query-prefix" title="jq filter expression">jq</label>
+        <input
+          id="filter"
+          type="text"
+          name="filter"
+          class="query-input"
+          placeholder=".users | map(select(.active == true))"
+          autocapitalize="off"
+          autocomplete="off"
+          spellcheck="false"
+          autocorrect="off"
+          autofocus
+        />
+        <span id="runMeta" class="run-meta">Ready</span>
+      </div>
+
+      <div class="cli-strip">
+        <select id="cliMode" class="cli-mode-select" aria-label="Terminal command format">
+          <option value="stdin" selected>jq (stdin)</option>
+          <option value="file">jq file</option>
+          <option value="pipe">cat | jq</option>
+          <option value="curl">curl | jq</option>
+        </select>
+        <code id="cliPreview" class="cli-preview">jq '.'</code>
+        <button type="button" id="copyCliBtn" class="btn btn-xs btn-secondary">Copy CLI</button>
+      </div>
+
+      <!-- Compact hover-tooltip flag bar -->
+      <div class="options-bar">
+        <div id="optionsGrid" class="options-grid" role="group" aria-label="jq CLI flags (hover any flag for details)"></div>
+        <label class="indent-inline" title="Number of spaces per indentation level (--indent requires jq 1.5+; jq 1.8 preserves newlines at 0)">
+          <span>--indent</span>
+          <select id="indentSelect" class="mini-select" aria-label="JSON indent spaces">
+            <option value="2" selected>2</option>
+            <option value="4">4</option>
+            <option value="0">0</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <!-- Split Input / Result Panes -->
+    <section class="panes-grid">
+      <!-- Left: JSON Input with Backdrop Scope Highlighter + Interactive Tree -->
+      <div class="pane-card" id="inputDropZone">
+        <div class="pane-header">
+          <div class="pane-tabs" role="tablist">
+            <button type="button" id="tabEditor" class="tab-btn active" role="tab" aria-selected="true">JSON Editor</button>
+            <button type="button" id="tabTree" class="tab-btn" role="tab" aria-selected="false">Interactive Tree</button>
+          </div>
+          <div class="pane-header-actions">
+            <label class="mini-toggle" title="When ON, left-clicking any JSON field/object/array highlights its scope and opens the jq filter picker to the right">
+              <input type="checkbox" id="clickPickerToggle" checked />
+              <span>Click picker</span>
+            </label>
+            <span id="cursorPath" class="path-badge is-muted" title="Current JSON node jq path">Path: .</span>
+            <label for="fileInput" class="btn btn-xs btn-secondary file-btn">Upload</label>
+            <input type="file" id="fileInput" accept=".json,.ndjson,.jsonl,.txt,application/json,text/*" hidden />
+            <button type="button" id="formatInputBtn" class="btn btn-xs btn-ghost">Format</button>
+          </div>
+        </div>
+        <div class="pane-body">
+          <div id="editorStack" class="editor-stack">
+            <pre id="inputBackdrop" class="input-backdrop" aria-hidden="true"></pre>
             <textarea
               id="input-json"
-              name="input"
-              placeholder="Paste your input json here"
+              class="code-pane code-input-overlay"
+              placeholder="Paste JSON (or NDJSON) here, or drop a file. Click or right-click any field, object, or array!"
               autocapitalize="off"
               autocomplete="off"
               spellcheck="false"
               autocorrect="off"
             ></textarea>
+          </div>
+          <div id="jsonTree" class="json-tree" hidden></div>
         </div>
+        <div class="pane-footer">
+          <span class="footer-hint">Left-click or right-click any JSON field, object, or array to highlight its scope and pick a jq filter</span>
+        </div>
+      </div>
 
-        <div id="output">
-            <label id="output-label" for="output-json">Result</label>
-            <textarea
-              id="output-json"
-              placeholder="Output will appear here"
-              readonly
-            ></textarea>
+      <!-- Right: Result Output with Live Raw jq / Valid JSON Mode Toggle -->
+      <div class="pane-card">
+        <div class="pane-header">
+          <div class="result-title-group">
+            <span class="pane-title">Result</span>
+            <div class="mini-segmented" role="group" aria-label="Output display format">
+              <button type="button" id="modeRawBtn" class="mini-seg-btn active" aria-pressed="true" title="Show literal jq stdout (respects -r, -j, -0)">Raw jq</button>
+              <button type="button" id="modeJsonBtn" class="mini-seg-btn" aria-pressed="false" title="Always display guaranteed valid JSON (wraps streams in [...] and strips raw flags for display)">Valid JSON</button>
+            </div>
+            <span id="resultBadge" class="result-badge">Ready</span>
+          </div>
+          <div class="pane-header-actions export-actions">
+            <button type="button" id="copyOutputBtn" class="btn btn-xs btn-primary" title="Copy currently displayed result">Copy</button>
+            <button type="button" id="downloadJsonBtn" class="btn btn-xs btn-secondary" title="Download guaranteed valid .json file">↓ JSON</button>
+            <button type="button" id="downloadCsvBtn" class="btn btn-xs btn-secondary" title="Flatten objects/arrays/streams into RFC-4180 CSV download">↓ CSV</button>
+            <button type="button" id="copyCsvBtn" class="btn btn-xs btn-ghost" title="Copy result as CSV">Copy CSV</button>
+          </div>
         </div>
-    </div>
+        <div id="errorBanner" class="error-banner" role="alert" hidden></div>
+        <div class="pane-body">
+          <textarea
+            id="output-json"
+            class="code-pane code-output"
+            placeholder="Output will appear here"
+            readonly
+          ></textarea>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Right-of-Line Scope Picker Menu -->
+  <div id="jqContextMenu" class="context-menu" role="menu" hidden></div>
+
+  <!-- Recipes / Unix Equivalents Popover -->
+  <div id="recipesPopover" class="recipes-popover" role="dialog" aria-label="jq recipes" hidden></div>
+
+  <script src="./aioli.js"></script>
+  <script src="./jq-engine.js"></script>
+  <script src="./app.js"></script>
 </body>
 
 </html>
