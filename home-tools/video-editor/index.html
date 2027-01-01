@@ -2,112 +2,668 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Home Video Builder</title>
-  <link rel="stylesheet" href="styles.css"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/ffmpeg.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudioCut — Browser Video &amp; Multi-Track Audio Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Optional WebCodecs MP4 & WebM muxers (editor also includes built-in native stream & WAV fallbacks) -->
+  <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/webm-muxer@5.0.3/build/webm-muxer.js" crossorigin="anonymous"></script>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>🎬 Home Video Builder</h1>
-      <p class="subtitle">Upload multiple clips, reorder, trim, and export a single combined video – all in your browser.</p>
+  <div class="app-shell">
+    <!-- TOP HEADER BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../../index.html" class="home-pill" title="Back to Home Tools">🏠</a>
+        <div class="brand">
+          <span class="brand-icon">🎬</span>
+          <span class="brand-name">StudioCut</span>
+        </div>
+        <input type="text" id="projectNameInput" class="project-name-input" value="Home Video Project" aria-label="Project Name" />
+      </div>
+
+      <div class="topbar-center">
+        <div class="btn-group">
+          <button type="button" id="undoBtn" class="icon-btn" title="Undo (Ctrl+Z)" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </button>
+          <button type="button" id="redoBtn" class="icon-btn" title="Redo (Ctrl+Y)" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+          </button>
+        </div>
+
+        <label class="topbar-select-wrap" title="Project Aspect Ratio">
+          <span class="select-prefix">Aspect</span>
+          <select id="aspectSelect" class="topbar-select">
+            <option value="16:9" selected>16:9 Landscape</option>
+            <option value="9:16">9:16 Vertical</option>
+            <option value="1:1">1:1 Square</option>
+            <option value="4:3">4:3 Classic</option>
+            <option value="21:9">21:9 Cinema</option>
+          </select>
+        </label>
+
+        <label class="topbar-color-wrap" title="Canvas Backdrop Color">
+          <span>BG</span>
+          <input type="color" id="canvasBgInput" value="#000000" />
+        </label>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="ffmpegStatusBtn" class="ffmpeg-pill" title="Click to set up optional Local FFmpeg GPU acceleration (Windows &amp; macOS)">
+          <span class="ff-dot"></span>
+          <span id="ffmpegStatusText">Browser Engine</span>
+        </button>
+        <button type="button" id="loadDemoProjectBtn" class="btn btn-ghost btn-sm" title="Generate an interactive multi-track sample project">
+          ✨ Demo Project
+        </button>
+        <button type="button" id="saveProjectBtn" class="btn btn-ghost btn-sm" title="Save project layout JSON">
+          Save
+        </button>
+        <button type="button" id="loadProjectBtn" class="btn btn-ghost btn-sm" title="Load project layout JSON">
+          Load
+        </button>
+        <input type="file" id="loadProjectInput" accept=".json,application/json" hidden />
+        <button type="button" id="shortcutsBtn" class="icon-btn" title="Keyboard Shortcuts (?)">?</button>
+        <button type="button" id="clearProjectBtn" class="btn btn-ghost btn-sm text-danger" title="Clear entire timeline">
+          Reset
+        </button>
+        <button type="button" id="openExportBtn" class="btn btn-export">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Export Video</span>
+        </button>
+      </div>
     </header>
 
-    <main>
-      <div class="top-section">
-        <div class="upload-section">
-          <div class="drop-zone" id="dropZone">
-            <div class="drop-zone-content">
-              <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="17 8 12 3 7 8"/>
-                <line x1="12" y1="3" x2="12" y2="15"/>
-              </svg>
-              <h2>Drop video files here</h2>
-              <p>or click to browse</p>
-              <p class="file-types">Supports: MP4, WebM, MOV (processed locally with ffmpeg.wasm)</p>
+    <!-- UPPER WORKSPACE: LEFT BIN + CENTER MONITOR + RIGHT INSPECTOR -->
+    <div class="workspace-upper">
+      <!-- LEFT PANEL: MEDIA BIN, AUDIO HUB, TEXT, GENERATORS, RECORD -->
+      <aside class="left-panel">
+        <nav class="sidebar-tabs" role="tablist">
+          <button type="button" class="sidebar-tab active" data-tab="media">
+            <span>📁</span><span>Media</span>
+          </button>
+          <button type="button" class="sidebar-tab" data-tab="audio">
+            <span>🎵</span><span>Audio</span>
+          </button>
+          <button type="button" class="sidebar-tab" data-tab="text">
+            <span>🔤</span><span>Text</span>
+          </button>
+          <button type="button" class="sidebar-tab" data-tab="generators">
+            <span>⚡</span><span>Generate</span>
+          </button>
+          <button type="button" class="sidebar-tab" data-tab="record">
+            <span>🎙️</span><span>Record</span>
+          </button>
+        </nav>
+
+        <!-- TAB 1: MEDIA BIN -->
+        <div class="sidebar-pane active" id="tab-media">
+          <div class="drop-zone" id="mediaDropZone">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <div class="drop-zone-text">
+              <strong>Import Videos, Photos &amp; Audio</strong>
+              <span>Drag &amp; drop files or click to browse</span>
             </div>
-            <input type="file" id="fileInput" multiple accept="video/*" style="display: none;"/>
+            <input type="file" id="mediaFileInput" multiple accept="video/*,image/*,audio/*,.mp4,.webm,.mov,.m4v,.mp3,.wav,.ogg,.m4a,.aac,.flac,.jpg,.jpeg,.png,.webp" hidden />
+          </div>
+
+          <div class="bin-filter-row">
+            <button type="button" class="filter-pill active" data-bin-filter="all">All</button>
+            <button type="button" class="filter-pill" data-bin-filter="video">Videos</button>
+            <button type="button" class="filter-pill" data-bin-filter="image">Images</button>
+            <button type="button" class="filter-pill" data-bin-filter="audio">Audio</button>
+          </div>
+
+          <div class="media-bin-list" id="mediaBinList">
+            <div class="empty-hint">No media imported yet. Drop video, image, or audio files above, or try <strong>Generate</strong> / <strong>Demo Project</strong>.</div>
           </div>
         </div>
 
-        <div class="controls-section" id="controlsSection">
-          <div class="controls">
-            <div class="options">
-              <label class="checkbox-label">
-                <input type="checkbox" id="autoDuration" checked />
-                <span>Auto-fill trim to full duration</span>
-              </label>
+        <!-- TAB 2: AUDIO & 2-TRACK MUSIC OVERLAY HUB -->
+        <div class="sidebar-pane" id="tab-audio">
+          <div class="pane-section">
+            <h3 class="pane-title">Split &amp; Replace Video Audio</h3>
+            <p class="pane-desc">Detach embedded audio from any video clip onto the Primary Audio track (A1) for independent waveform trimming, splitting, volume &amp; replacement.</p>
+            <button type="button" id="sidebarDetachBtn" class="btn btn-secondary btn-block">
+              🔊 Detach Audio from Selected Video
+            </button>
+          </div>
+
+          <div class="pane-section">
+            <h3 class="pane-title">Upload Audio &amp; Music Overlays</h3>
+            <p class="pane-desc">Upload audio directly to Primary Audio or layer up to 2 simultaneous Music tracks.</p>
+            <div class="stack-btns">
+              <button type="button" class="btn btn-track-a1 btn-block" data-upload-track="A1">
+                🎤 + Upload to Primary Audio (A1)
+              </button>
+              <button type="button" class="btn btn-track-m1 btn-block" data-upload-track="M1">
+                🎵 + Upload to Music Track 1 (M1)
+              </button>
+              <button type="button" class="btn btn-track-m2 btn-block" data-upload-track="M2">
+                🎶 + Upload to Music Track 2 (M2)
+              </button>
             </div>
-            <div class="button-row">
-              <button id="buildVideoBtn" class="btn btn-primary" disabled>Create Combined Video</button>
-              <button id="clearAllBtn" class="btn btn-secondary">Clear All</button>
-            </div>
-            <div class="progress-info">
-              <span id="progressText">No clips loaded</span>
-              <div class="progress-bar">
-                <div class="progress-fill" id="progressFill"></div>
+            <input type="file" id="directTrackAudioInput" multiple accept="audio/*,video/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus" hidden />
+          </div>
+
+          <div class="pane-section">
+            <h3 class="pane-title">Built-in Synth Music &amp; SFX</h3>
+            <p class="pane-desc">Generate instant royalty-free music beds or sound effects in-browser with real waveforms.</p>
+            <div class="preset-list">
+              <div class="synth-card">
+                <div>
+                  <strong>Chill Synthwave Loop</strong>
+                  <span>12s • Stereo warm synth progression</span>
+                </div>
+                <div class="synth-actions">
+                  <button type="button" class="btn btn-xs btn-track-m1" data-synth="synthwave" data-target="M1">+ M1</button>
+                  <button type="button" class="btn btn-xs btn-track-m2" data-synth="synthwave" data-target="M2">+ M2</button>
+                </div>
+              </div>
+              <div class="synth-card">
+                <div>
+                  <strong>Cinematic Ambient Pad</strong>
+                  <span>15s • Lush atmospheric drone bed</span>
+                </div>
+                <div class="synth-actions">
+                  <button type="button" class="btn btn-xs btn-track-m1" data-synth="ambient" data-target="M1">+ M1</button>
+                  <button type="button" class="btn btn-xs btn-track-m2" data-synth="ambient" data-target="M2">+ M2</button>
+                </div>
+              </div>
+              <div class="synth-card">
+                <div>
+                  <strong>Upbeat Pluck Groove</strong>
+                  <span>10s • Bright rhythmic arpeggio</span>
+                </div>
+                <div class="synth-actions">
+                  <button type="button" class="btn btn-xs btn-track-m1" data-synth="groove" data-target="M1">+ M1</button>
+                  <button type="button" class="btn btn-xs btn-track-m2" data-synth="groove" data-target="M2">+ M2</button>
+                </div>
+              </div>
+              <div class="synth-card">
+                <div>
+                  <strong>Transition Whoosh SFX</strong>
+                  <span>1.4s • Filtered stereo sweep</span>
+                </div>
+                <div class="synth-actions">
+                  <button type="button" class="btn btn-xs btn-track-a1" data-synth="whoosh" data-target="A1">+ A1</button>
+                  <button type="button" class="btn btn-xs btn-track-m2" data-synth="whoosh" data-target="M2">+ M2</button>
+                </div>
+              </div>
+              <div class="synth-card">
+                <div>
+                  <strong>Soft Cinema Chime</strong>
+                  <span>2.2s • Harmonic bell accent</span>
+                </div>
+                <div class="synth-actions">
+                  <button type="button" class="btn btn-xs btn-track-a1" data-synth="chime" data-target="A1">+ A1</button>
+                  <button type="button" class="btn btn-xs btn-track-m2" data-synth="chime" data-target="M2">+ M2</button>
+                </div>
               </div>
             </div>
-            <p class="hint-text">
-              Tip: Drag clips to reorder. Adjust start/end times (in seconds) to trim each clip before combining.
-            </p>
+          </div>
+        </div>
+
+        <!-- TAB 3: TEXT & TITLES -->
+        <div class="sidebar-pane" id="tab-text">
+          <div class="pane-section">
+            <h3 class="pane-title">Add Text Overlay (T1)</h3>
+            <p class="pane-desc">Places an editable title clip at the playhead. Drag directly on the video preview canvas to position.</p>
+            <div class="text-preset-grid">
+              <button type="button" class="preset-tile" data-text-preset="hero">
+                <span class="tile-preview hero-prev">TITLE</span>
+                <span class="tile-name">Bold Hero Title</span>
+              </button>
+              <button type="button" class="preset-tile" data-text-preset="subtitle">
+                <span class="tile-preview sub-prev">Subtitle text</span>
+                <span class="tile-name">Clean Subtitle</span>
+              </button>
+              <button type="button" class="preset-tile" data-text-preset="lowerthird">
+                <span class="tile-preview lt-prev">Name / Topic</span>
+                <span class="tile-name">Lower Third</span>
+              </button>
+              <button type="button" class="preset-tile" data-text-preset="caption">
+                <span class="tile-preview cap-prev">Caption Pill</span>
+                <span class="tile-name">Caption Box</span>
+              </button>
+              <button type="button" class="preset-tile" data-text-preset="watermark">
+                <span class="tile-preview wm-prev">@channel</span>
+                <span class="tile-name">Corner Watermark</span>
+              </button>
+              <button type="button" class="preset-tile" data-text-preset="chapter">
+                <span class="tile-preview ch-prev">PART 01</span>
+                <span class="tile-name">Chapter Marker</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: VIDEO GENERATORS -->
+        <div class="sidebar-pane" id="tab-generators">
+          <div class="pane-section">
+            <h3 class="pane-title">Generate Visual Clips (V1)</h3>
+            <p class="pane-desc">Create custom title cards, intros, outros, color mattes, and countdown leaders right in your browser.</p>
+
+            <div class="gen-form-card">
+              <h4>🎬 Custom Title / Intro Slate</h4>
+              <label class="field-label">Headline
+                <input type="text" id="genSlateTitle" class="input-sm" value="SUMMER ROADTRIP" />
+              </label>
+              <label class="field-label">Subtitle
+                <input type="text" id="genSlateSub" class="input-sm" value="Highlights &amp; Memories" />
+              </label>
+              <div class="field-row-2">
+                <label class="field-label">Style
+                  <select id="genSlateTheme" class="input-sm">
+                    <option value="cinema">Cinema Glow</option>
+                    <option value="neon">Cyber Grid</option>
+                    <option value="sunset">Warm Sunset</option>
+                    <option value="minimal">Minimal Dark</option>
+                  </select>
+                </label>
+                <label class="field-label">Duration (s)
+                  <input type="number" id="genSlateDur" class="input-sm" value="3.5" min="0.5" max="30" step="0.5" />
+                </label>
+              </div>
+              <div class="field-row-2">
+                <label class="field-label">Primary Color
+                  <input type="color" id="genSlateColor1" value="#1e3a8a" class="color-full" />
+                </label>
+                <label class="field-label">Accent Color
+                  <input type="color" id="genSlateColor2" value="#38bdf8" class="color-full" />
+                </label>
+              </div>
+              <button type="button" id="addGenSlateBtn" class="btn btn-primary btn-sm btn-block">+ Add Title Slate to Video</button>
+            </div>
+
+            <div class="gen-quick-list">
+              <button type="button" class="btn btn-secondary btn-sm btn-block" data-quick-gen="countdown">
+                🎞️ + Add 3-2-1 Film Countdown Leader (3s)
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm btn-block" data-quick-gen="black">
+                ⬛ + Add Black Fade Spacer (2s)
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm btn-block" data-quick-gen="gradient">
+                🌈 + Add Animated Gradient Backdrop (4s)
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm btn-block" data-quick-gen="smpte">
+                📺 + Add SMPTE Broadcast Test Bars (3s)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: BROWSER RECORDER (MIC VOICEOVER & WEBCAM / SCREEN) -->
+        <div class="sidebar-pane" id="tab-record">
+          <div class="pane-section">
+            <h3 class="pane-title">🎙️ Voiceover Recorder</h3>
+            <p class="pane-desc">Record your microphone directly onto an audio track at the current playhead time.</p>
+            <label class="field-label">Target Audio Track
+              <select id="voTargetTrack" class="input-sm">
+                <option value="A1">A1 — Primary Audio / Voice</option>
+                <option value="M1">M1 — Music Track 1</option>
+                <option value="M2">M2 — Music Track 2</option>
+              </select>
+            </label>
+            <div class="rec-meter-wrap">
+              <div class="rec-meter-fill" id="voLevelFill"></div>
+            </div>
+            <div class="rec-status" id="voStatusText">Ready to record microphone</div>
+            <button type="button" id="toggleVoRecBtn" class="btn btn-danger btn-sm btn-block">● Start Voiceover</button>
+          </div>
+
+          <div class="pane-section">
+            <h3 class="pane-title">📷 Webcam &amp; Screen Capture</h3>
+            <p class="pane-desc">Capture a webcam clip or screen recording directly into your project.</p>
+            <video id="liveCapturePreview" class="capture-preview" autoplay muted playsinline></video>
+            <div class="rec-status" id="vidRecStatusText">Select source to begin</div>
+            <div class="field-row-2">
+              <button type="button" id="recWebcamBtn" class="btn btn-secondary btn-sm">📷 Webcam</button>
+              <button type="button" id="recScreenBtn" class="btn btn-secondary btn-sm">🖥️ Screen</button>
+            </div>
+            <button type="button" id="stopVidRecBtn" class="btn btn-danger btn-sm btn-block" style="display:none;margin-top:0.5rem;">■ Stop &amp; Add Clip</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTER PANEL: PROGRAM MONITOR & TRANSPORT -->
+      <section class="center-panel">
+        <div class="monitor-topbar">
+          <div class="monitor-meta">
+            <span class="badge-res" id="monitorResBadge">1920 × 1080</span>
+            <span class="badge-muted" id="monitorClipBadge">Ready</span>
+          </div>
+          <div class="monitor-tools">
+            <button type="button" id="safeGuidesBtn" class="icon-btn btn-xs" title="Toggle Safe Area &amp; Rule-of-Thirds Grid">⊞ Grid</button>
+            <button type="button" id="snapshotBtn" class="icon-btn btn-xs" title="Save Current Frame as PNG">📷 PNG</button>
+            <button type="button" id="fullscreenMonitorBtn" class="icon-btn btn-xs" title="Fullscreen Monitor">⛶</button>
+          </div>
+        </div>
+
+        <div class="monitor-stage" id="monitorStage">
+          <div class="canvas-viewport" id="canvasViewport">
+            <canvas id="previewCanvas" width="1920" height="1080"></canvas>
+            <div class="empty-monitor-overlay" id="emptyMonitorOverlay">
+              <div class="empty-monitor-card">
+                <div class="empty-icon">🎬</div>
+                <h2>Drop Media or Generate Clips to Begin</h2>
+                <p>Combine &amp; trim videos, split and replace audio with full waveform control, layer 2 music tracks, add titles &amp; transitions, and render real MP4 / WebM / WAV files directly in your browser.</p>
+                <div class="empty-actions">
+                  <button type="button" id="emptyBrowseBtn" class="btn btn-primary">Import Media Files</button>
+                  <button type="button" id="emptyDemoBtn" class="btn btn-secondary">✨ Load Demo Project</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- LIVE STEREO VU METER -->
+          <div class="vu-sidebar" title="Master Stereo Audio Level (L / R)">
+            <canvas id="vuCanvas" width="22" height="220"></canvas>
+            <span class="vu-label">dB</span>
+          </div>
+        </div>
+
+        <div class="transport-bar">
+          <div class="timecode-box">
+            <span id="currentTimeDisplay" class="tc-current">00:00.00</span>
+            <span class="tc-sep">/</span>
+            <span id="totalDurationDisplay" class="tc-total">00:00.00</span>
+          </div>
+
+          <div class="transport-controls">
+            <button type="button" id="skipStartBtn" class="icon-btn" title="Jump to Start (Home)">⏮</button>
+            <button type="button" id="prevFrameBtn" class="icon-btn" title="Previous Frame (,)">◀|</button>
+            <button type="button" id="playPauseBtn" class="play-btn" title="Play / Pause (Space)">▶</button>
+            <button type="button" id="nextFrameBtn" class="icon-btn" title="Next Frame (.)">|▶</button>
+            <button type="button" id="skipEndBtn" class="icon-btn" title="Jump to End (End)">⏭</button>
+            <button type="button" id="loopToggleBtn" class="icon-btn" title="Toggle Loop Playback">🔁</button>
+          </div>
+
+          <div class="master-vol-box" title="Preview Monitor Volume">
+            <span id="masterVolIcon" class="vol-icon">🔊</span>
+            <input type="range" id="masterVolumeSlider" min="0" max="1.5" step="0.02" value="1" />
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: CONTEXTUAL INSPECTOR -->
+      <aside class="right-panel" id="inspectorPanel">
+        <div class="inspector-header">
+          <span class="inspector-type-badge" id="inspectorBadge">Project</span>
+          <h3 id="inspectorTitle">Inspector</h3>
+        </div>
+        <div class="inspector-body" id="inspectorBody">
+          <!-- Dynamically populated based on selected clip (Video, Audio w/ Waveform Scrubber, Text, Generated, or Project overview) -->
+        </div>
+      </aside>
+    </div>
+
+    <!-- LOWER WORKSPACE: MULTI-TRACK NLE TIMELINE -->
+    <section class="timeline-dock">
+      <div class="timeline-toolbar">
+        <div class="tl-tools-left">
+          <button type="button" id="splitClipBtn" class="tl-tool-btn" title="Split selected clip (or clip under playhead) into two at Playhead (S)" disabled>
+            ✂️ <span>Split</span>
+          </button>
+          <button type="button" id="detachAudioBtn" class="tl-tool-btn" title="Detach / Split embedded audio from video onto A1 Audio Track (D)" disabled>
+            🔊 <span>Detach Audio</span>
+          </button>
+          <button type="button" id="freezeFrameBtn" class="tl-tool-btn" title="Insert 3s Freeze Frame from playhead video frame" disabled>
+            ❄️ <span>Freeze</span>
+          </button>
+          <button type="button" id="duplicateClipBtn" class="tl-tool-btn" title="Duplicate selected clip (Ctrl+D)" disabled>
+            📋 <span>Duplicate</span>
+          </button>
+          <button type="button" id="deleteClipBtn" class="tl-tool-btn text-danger" title="Delete selected clip (Delete)" disabled>
+            🗑️ <span>Delete</span>
+          </button>
+          <div class="tl-divider"></div>
+          <button type="button" id="rippleCloseBtn" class="tl-tool-btn" title="Close all gaps between clips on Video Track (V1)">
+            🧲 <span>Close Gaps</span>
+          </button>
+        </div>
+
+        <div class="tl-tools-right">
+          <button type="button" id="snapToggleBtn" class="tl-tool-btn active" title="Toggle Magnetic Timeline Snapping">
+            🧲 <span>Snap</span>
+          </button>
+          <div class="zoom-controls">
+            <button type="button" id="zoomOutBtn" class="icon-btn btn-xs" title="Zoom Out Timeline">−</button>
+            <input type="range" id="zoomSlider" min="0" max="1000" value="823" step="1" title="Timeline Zoom (supports multi-hour videos)" />
+            <button type="button" id="zoomInBtn" class="icon-btn btn-xs" title="Zoom In Timeline">+</button>
+            <button type="button" id="zoomFitBtn" class="tl-tool-btn" title="Fit Entire Project in Timeline">Fit</button>
           </div>
         </div>
       </div>
 
-      <section class="timeline-section" id="timelineSection" style="display: none;">
-        <h2>Timeline</h2>
-        <div id="timelineList" class="timeline-strip"></div>
-      </section>
+      <div class="timeline-body">
+        <!-- FIXED TRACK HEADERS -->
+        <div class="track-headers" id="trackHeaders">
+          <div class="ruler-header-cell">TRACKS</div>
 
-      <section class="ffmpeg-section">
-        <div class="ffmpeg-header">
-          <h2>ffmpeg Command (run locally)</h2>
-          <button id="copyFfmpegBtn" class="btn btn-secondary small" disabled>Copy Command</button>
+          <!-- T1: Text & Titles -->
+          <div class="track-header track-h-t1" data-track="T1">
+            <div class="th-top">
+              <span class="th-tag tag-t1">T1</span>
+              <span class="th-name">Text &amp; Titles</span>
+              <button type="button" class="th-add-btn" data-quick-add="T1" title="Add Text Overlay at Playhead">+</button>
+            </div>
+            <div class="th-controls">
+              <button type="button" class="th-mini-btn" data-track-mute="T1" title="Hide / Mute Text Track">👁</button>
+              <button type="button" class="th-mini-btn" data-track-lock="T1" title="Lock Track">🔓</button>
+            </div>
+          </div>
+
+          <!-- V1: Main Video & Generators -->
+          <div class="track-header track-h-v1" data-track="V1">
+            <div class="th-top">
+              <span class="th-tag tag-v1">V1</span>
+              <span class="th-name">Video</span>
+              <button type="button" class="th-add-btn" data-quick-add="V1" title="Import Video or Photo to V1">+</button>
+            </div>
+            <div class="th-controls">
+              <button type="button" class="th-mini-btn" data-track-mute="V1" title="Mute Embedded Video Audio">🔊</button>
+              <input type="range" class="th-vol-slider" data-track-vol="V1" min="0" max="2" step="0.05" value="1" title="V1 Embedded Audio Gain" />
+              <button type="button" class="th-mini-btn" data-track-lock="V1" title="Lock Track">🔓</button>
+            </div>
+          </div>
+
+          <!-- A1: Primary / Detached / Replacement Audio -->
+          <div class="track-header track-h-a1" data-track="A1">
+            <div class="th-top">
+              <span class="th-tag tag-a1">A1</span>
+              <span class="th-name">Primary Audio</span>
+              <button type="button" class="th-add-btn" data-quick-add="A1" title="Upload Audio File to A1">+</button>
+            </div>
+            <div class="th-controls">
+              <button type="button" class="th-mini-btn" data-track-mute="A1" title="Mute Track A1">M</button>
+              <button type="button" class="th-mini-btn" data-track-solo="A1" title="Solo Track A1">S</button>
+              <input type="range" class="th-vol-slider" data-track-vol="A1" min="0" max="2" step="0.05" value="1" title="A1 Track Volume (0-200%)" />
+              <button type="button" class="th-mini-btn" data-track-lock="A1" title="Lock Track">🔓</button>
+            </div>
+          </div>
+
+          <!-- M1: Music Overlay Track 1 -->
+          <div class="track-header track-h-m1" data-track="M1">
+            <div class="th-top">
+              <span class="th-tag tag-m1">M1</span>
+              <span class="th-name">Music 1</span>
+              <button type="button" class="th-add-btn" data-quick-add="M1" title="Upload Music File to Music 1">+</button>
+            </div>
+            <div class="th-controls">
+              <button type="button" class="th-mini-btn" data-track-mute="M1" title="Mute Music 1">M</button>
+              <button type="button" class="th-mini-btn" data-track-solo="M1" title="Solo Music 1">S</button>
+              <input type="range" class="th-vol-slider" data-track-vol="M1" min="0" max="2" step="0.05" value="0.8" title="Music 1 Track Volume (0-200%)" />
+              <button type="button" class="th-mini-btn" data-track-lock="M1" title="Lock Track">🔓</button>
+            </div>
+          </div>
+
+          <!-- M2: Music Overlay Track 2 -->
+          <div class="track-header track-h-m2" data-track="M2">
+            <div class="th-top">
+              <span class="th-tag tag-m2">M2</span>
+              <span class="th-name">Music 2</span>
+              <button type="button" class="th-add-btn" data-quick-add="M2" title="Upload Music File to Music 2">+</button>
+            </div>
+            <div class="th-controls">
+              <button type="button" class="th-mini-btn" data-track-mute="M2" title="Mute Music 2">M</button>
+              <button type="button" class="th-mini-btn" data-track-solo="M2" title="Solo Music 2">S</button>
+              <input type="range" class="th-vol-slider" data-track-vol="M2" min="0" max="2" step="0.05" value="0.8" title="Music 2 Track Volume (0-200%)" />
+              <button type="button" class="th-mini-btn" data-track-lock="M2" title="Lock Track">🔓</button>
+            </div>
+          </div>
         </div>
-        <textarea id="ffmpegCommand" class="ffmpeg-command" rows="4" readonly></textarea>
-        <p class="ffmpeg-help">
-          This command is based on your current clip order and trims. Run it in a terminal with the original video files in the working directory. Adjust input paths or output filename as needed.
-        </p>
-      </section>
-    </main>
 
-    <footer>
-      <p>All processing happens in your browser – no files are uploaded to any server.</p>
-    </footer>
+        <!-- SCROLLABLE MULTI-TRACK TIMELINE LANES -->
+        <div class="timeline-scroll" id="timelineScroll">
+          <div class="timeline-canvas-wrap" id="timelineCanvasWrap">
+            <div class="ruler-row" id="rulerRow">
+              <canvas id="rulerCanvas" height="26"></canvas>
+            </div>
+
+            <div class="track-lane lane-t1" id="lane-T1" data-track="T1"></div>
+            <div class="track-lane lane-v1" id="lane-V1" data-track="V1"></div>
+            <div class="track-lane lane-a1" id="lane-A1" data-track="A1"></div>
+            <div class="track-lane lane-m1" id="lane-M1" data-track="M1"></div>
+            <div class="track-lane lane-m2" id="lane-M2" data-track="M2"></div>
+
+            <!-- PLAYHEAD -->
+            <div class="playhead" id="playheadEl" style="left: 0px;">
+              <div class="playhead-cap" id="playheadCap"></div>
+              <div class="playhead-line"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <!-- Preview Modal -->
-  <div id="previewModal" class="modal">
-    <div class="modal-overlay" id="previewModalOverlay"></div>
-    <div class="modal-dialog">
+  <!-- HIDDEN AUDIO SWAP INPUT FOR INSPECTOR "REPLACE AUDIO FILE" -->
+  <input type="file" id="replaceAudioInput" accept="audio/*,video/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus" hidden />
+
+  <!-- EXPORT STUDIO MODAL -->
+  <div class="modal" id="exportModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal="exportModal"></div>
+    <div class="modal-card modal-lg">
       <div class="modal-header">
-        <span id="modalTitle" class="modal-title">Clip Preview</span>
-        <button id="closePreviewModal" class="modal-close">×</button>
+        <div>
+          <h2>Render &amp; Export Video</h2>
+          <p class="modal-sub">Uses Local FFmpeg GPU acceleration if detected on your machine, with automatic 100% browser fallback.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="exportModal">×</button>
       </div>
+
       <div class="modal-body">
-        <div class="preview-wrapper">
-          <video id="previewVideo" controls></video>
-          <div class="preview-info">
-            <div class="preview-meta">
-              <span id="previewName"></span>
-              <span id="previewDuration" class="preview-duration"></span>
+        <div class="ff-status-banner" id="exportEngineBanner" style="margin-bottom:12px;">
+          <div>
+            <strong id="exportEngineTitle">🌐 Browser Render Engine Active</strong>
+            <div class="pane-desc" id="exportEngineSub">Local FFmpeg not detected — rendering 100% in browser. Connect Local FFmpeg for 10x+ faster desktop GPU speeds.</div>
+          </div>
+          <button type="button" id="exportSetupFfmpegBtn" class="btn btn-secondary btn-xs">⚡ Local FFmpeg Setup</button>
+        </div>
+
+        <div class="export-grid">
+          <div class="export-settings">
+            <label class="field-label">Format &amp; Render Engine
+              <select id="exportFormatSelect" class="input-md">
+                <option value="auto-mp4" selected>MP4 Video (Auto: Local FFmpeg GPU if detected → Browser Fallback)</option>
+                <option value="auto-webm">WebM Video (Auto: Local FFmpeg if detected → Browser Fallback)</option>
+                <option value="mp4-webcodecs">MP4 Video (Force Browser-Only WebCodecs H.264)</option>
+                <option value="webm-webcodecs">WebM Video (Force Browser-Only WebCodecs VP9)</option>
+                <option value="stream-recorder">Stream Render (Browser-Only Universal Recorder)</option>
+                <option value="wav-audio">WAV Master Audio Mix Only (16-bit Stereo PCM)</option>
+              </select>
+            </label>
+
+            <div class="field-row-3" id="exportVideoOptsRow">
+              <label class="field-label">Resolution Tier
+                <select id="exportResSelect" class="input-md">
+                  <option value="720">720p HD (Fast)</option>
+                  <option value="1080" selected>1080p Full HD</option>
+                  <option value="480">480p SD (Draft)</option>
+                  <option value="2160">4K Ultra HD</option>
+                </select>
+              </label>
+
+              <label class="field-label">Frame Rate
+                <select id="exportFpsSelect" class="input-md">
+                  <option value="24">24 fps (Cinema)</option>
+                  <option value="30" selected>30 fps (Standard)</option>
+                  <option value="60">60 fps (Smooth)</option>
+                </select>
+              </label>
+
+              <label class="field-label">Quality / Bitrate
+                <select id="exportBitrateSelect" class="input-md">
+                  <option value="4000000">Draft (4 Mbps)</option>
+                  <option value="8000000" selected>Standard (8 Mbps)</option>
+                  <option value="16000000">High (16 Mbps)</option>
+                  <option value="28000000">Ultra (28 Mbps)</option>
+                </select>
+              </label>
             </div>
-            <div class="preview-range">
-              <label>
-                Start (s)
-                <input type="number" id="previewStart" min="0" step="0.1">
+
+            <div class="field-row-2">
+              <label class="field-label">Export Range
+                <select id="exportRangeSelect" class="input-md">
+                  <option value="video-end" selected>Match End of Video Track (V1)</option>
+                  <option value="full-timeline">Full Timeline (Include Trailing Audio)</option>
+                </select>
               </label>
-              <label>
-                End (s)
-                <input type="number" id="previewEnd" min="0" step="0.1">
+              <label class="field-label">Output Filename
+                <input type="text" id="exportFilenameInput" class="input-md" value="studiocut-export" />
               </label>
-              <button id="applyTrimBtn" class="btn btn-secondary small">Apply to Clip</button>
+            </div>
+
+            <div class="export-summary-bar" id="exportSummaryBar">
+              Output: 1920×1080 • 30 fps • Duration: 0.0s
+            </div>
+
+            <div class="export-btn-row">
+              <button type="button" id="startExportBtn" class="btn btn-export btn-lg">
+                ▶ Start Render
+              </button>
+              <button type="button" id="cancelExportBtn" class="btn btn-danger btn-lg" style="display:none;">
+                ✕ Cancel Render
+              </button>
+            </div>
+
+            <div class="export-progress-card" id="exportProgressCard" style="display:none;">
+              <div class="ep-top">
+                <span id="exportStageLabel">Preparing render...</span>
+                <span id="exportPercentLabel">0%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="exportProgressFill" style="width:0%"></div>
+              </div>
+              <div class="ep-sub" id="exportDetailLabel">Initializing encoder...</div>
+            </div>
+          </div>
+
+          <div class="export-result-pane" id="exportResultPane">
+            <div class="export-placeholder" id="exportPlaceholder">
+              <span>🎞️</span>
+              <p>Your rendered video or master audio mix will appear here for instant playback &amp; download.</p>
+            </div>
+            <div class="export-ready-box" id="exportReadyBox" style="display:none;">
+              <video id="exportResultVideo" controls playsinline></video>
+              <audio id="exportResultAudio" controls style="display:none;width:100%;"></audio>
+              <div class="export-ready-meta" id="exportReadyMeta"></div>
+              <a id="downloadExportLink" class="btn btn-primary btn-block" download="studiocut-export.mp4">
+                ⬇ Download Rendered File
+              </a>
             </div>
           </div>
         </div>
@@ -115,7 +671,103 @@
     </div>
   </div>
 
+  <!-- KEYBOARD SHORTCUTS MODAL -->
+  <div class="modal" id="shortcutsModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal="shortcutsModal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Keyboard Shortcuts</h2>
+        <button type="button" class="modal-close" data-close-modal="shortcutsModal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="shortcuts-grid">
+          <div><kbd>Space</kbd><span>Play / Pause preview</span></div>
+          <div><kbd>S</kbd><span>Split selected clip at playhead</span></div>
+          <div><kbd>D</kbd><span>Detach audio from selected video clip</span></div>
+          <div><kbd>Delete</kbd> / <kbd>Backspace</kbd><span>Delete selected clip</span></div>
+          <div><kbd>Ctrl</kbd> + <kbd>D</kbd><span>Duplicate selected clip</span></div>
+          <div><kbd>Ctrl</kbd> + <kbd>Z</kbd><span>Undo</span></div>
+          <div><kbd>Ctrl</kbd> + <kbd>Y</kbd><span>Redo</span></div>
+          <div><kbd>,</kbd> / <kbd>.</kbd><span>Step 1 frame back / forward</span></div>
+          <div><kbd>←</kbd> / <kbd>→</kbd><span>Nudge playhead 0.25s</span></div>
+          <div><kbd>Home</kbd> / <kbd>End</kbd><span>Jump to timeline start / end</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOCAL FFMPEG ACCELERATION MODAL (WINDOWS & MACOS) -->
+  <div class="modal" id="ffmpegModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal="ffmpegModal"></div>
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2>⚡ Local FFmpeg GPU Acceleration (Windows &amp; macOS)</h2>
+          <p class="modal-sub">Optional lightweight localhost bridge for 10x–30x faster hardware GPU rendering &amp; instant multi-GB video waveform extraction. Automatically falls back to browser-only when not running.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="ffmpegModal">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="ff-status-banner" id="ffModalBanner">
+          <div>
+            <strong id="ffModalStatusTitle">Checking 127.0.0.1:7749...</strong>
+            <div class="pane-desc" id="ffModalStatusSub">Start the local bridge below — StudioCut will auto-connect within 2 seconds.</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input type="number" id="ffPortInput" class="input-sm" style="width:76px;" min="1024" max="65535" value="7749" title="Localhost Bridge Port" />
+            <button type="button" id="ffRecheckBtn" class="btn btn-primary btn-sm">↻ Check Now</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <a href="ffmpeg-bridge.py" download="ffmpeg-bridge.py" class="btn btn-secondary btn-sm">⬇ Download ffmpeg-bridge.py</a>
+          <a href="start-ffmpeg-bridge-windows.bat" download="start-ffmpeg-bridge-windows.bat" class="btn btn-secondary btn-sm">🪟 Windows Launcher (.bat)</a>
+          <a href="start-ffmpeg-bridge-mac.command" download="start-ffmpeg-bridge-mac.command" class="btn btn-secondary btn-sm">🍎 macOS Launcher (.command)</a>
+        </div>
+
+        <div class="ff-setup-grid">
+          <div class="ff-os-card">
+            <h4>🪟 Windows (10 / 11)</h4>
+            <p class="pane-desc">1. Install FFmpeg (if not already installed) via PowerShell:</p>
+            <div class="ff-code-block">winget install Gyan.FFmpeg</div>
+            <p class="pane-desc">2. Double-click <code>start-ffmpeg-bridge-windows.bat</code> (in the same folder as <code>ffmpeg-bridge.py</code>) or run:</p>
+            <div class="ff-code-block">py -3 ffmpeg-bridge.py</div>
+            <p class="pane-desc">Auto-detects <strong>NVIDIA NVENC</strong>, <strong>Intel QuickSync</strong>, <strong>AMD AMF</strong>, or multi-core CPU.</p>
+          </div>
+
+          <div class="ff-os-card">
+            <h4>🍎 macOS (Apple Silicon &amp; Intel)</h4>
+            <p class="pane-desc">1. Install FFmpeg (if not already installed) via Homebrew:</p>
+            <div class="ff-code-block">brew install ffmpeg</div>
+            <p class="pane-desc">2. Run the bridge in Terminal (or <code>chmod +x start-ffmpeg-bridge-mac.command</code> &amp; double-click):</p>
+            <div class="ff-code-block">python3 ffmpeg-bridge.py</div>
+            <p class="pane-desc">Auto-detects <strong>Apple VideoToolbox Media Engine</strong> hardware acceleration.</p>
+          </div>
+        </div>
+
+        <div class="insp-group" style="margin-top:12px;">
+          <div class="insp-group-title">
+            <span>Standalone Local FFmpeg CLI Command (No Bridge Needed)</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select id="ffCliOsSelect" class="input-sm" style="width:140px;padding:2px 6px;">
+                <option value="win">Windows PowerShell</option>
+                <option value="mac">macOS / Linux</option>
+              </select>
+              <button type="button" id="ffCopyCliBtn" class="btn btn-xs btn-secondary">📋 Copy CLI</button>
+            </div>
+          </div>
+          <textarea id="ffStandaloneCliText" class="input-sm" rows="4" readonly style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#93c5fd;"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="engine-ffmpeg.js"></script>
+  <script src="engine-audio.js"></script>
+  <script src="engine-render.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
-
